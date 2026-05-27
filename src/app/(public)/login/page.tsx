@@ -15,7 +15,15 @@ export default function LoginPage() {
     const supabase = createClient()
 
     const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-    if (error) return setError(error.message)
+
+    if (error) {
+      if (error.message === 'Email not confirmed') {
+        setError('Please confirm your email before signing in. Check your inbox (and spam folder) for the confirmation link.')
+      } else {
+        setError(error.message)
+      }
+      return
+    }
 
     // Determine destination by checking org ownership
     const { data: org } = await supabase
