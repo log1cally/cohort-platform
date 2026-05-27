@@ -10,9 +10,10 @@ export default function ResetPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     const supabase = createClient()
-    await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${location.origin}/reset/confirm`,
+    const { data, error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/auth/callback?next=/reset/confirm`,
     })
+    console.log('reset result:', { data, error })
     setSent(true)
   }
 
