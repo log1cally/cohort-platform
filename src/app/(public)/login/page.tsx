@@ -32,6 +32,15 @@ export default function LoginPage() {
       .eq('id', data.user.id)
       .single()
 
+          // --- debug ---
+      console.log('[login] user id:', data.user.id)
+      console.log('[login] profile:', profile)
+
+      console.log('[login] role read as:', profile?.role)
+      const dest = profile?.role === 'creator' ? '/dashboard' : '/learn'
+      console.log('[login] redirecting to:', dest)
+      // --- end debug ---
+
     router.push(profile?.role === 'creator' ? '/dashboard' : '/learn')
     router.refresh()
   }

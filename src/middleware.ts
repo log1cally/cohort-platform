@@ -11,33 +11,45 @@ function isCreatorPath(pathname: string) {
 }
 
 export async function middleware(request: NextRequest) {
-  const { response, supabase, user } = await updateSession(request);
   const { pathname } = request.nextUrl;
+  try {
+    const { response, supabase, user } = await updateSession(request);
 
-  if (!isCreatorPath(pathname)) return response;
+    console.log('[mw] path:', pathname, '| isCreatorPath:', isCreatorPath(pathname));
+    console.log('[mw] user:', user?.id ?? 'NONE');
 
-  // Not signed in → login.
-  if (!user) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    url.searchParams.set('redirectTo', pathname);
-    return NextResponse.redirect(url);
+    if (!isCreatorPath(pathname)) return response;
+
+    if (!user) {
+      console.log('[mw] -> redirect /login (no user)');
+      const url = request.nextUrl.clone();
+      url.pathname = '/login';
+      url.searchParams.set('redirectTo', pathname);
+      return NextResponse.redirect(url);
+    }
+
+    const { data: profile, error } = await supabase
+      .from('profiles').select('role').eq('id', user.id).single();
+
+    console.log('[mw] profile:', profile, '| error:', error?.message ?? 'none');
+
+    if (error || !profile) {
+      console.log('[mw] -> fail-open (let through, layout will gate)');
+      return response;
+    }
+    if (profile.role !== 'creator') {
+      console.log('[mw] -> redirect / (role:', profile.role, ')');
+      const url = request.nextUrl.clone();
+      url.pathname = '/';
+      return NextResponse.redirect(url);
+    }
+
+    console.log('[mw] -> allow');
+    return response;
+  } catch (e) {
+    console.error('[mw] THREW:', e);
+    return NextResponse.next({ request });
   }
-
-  // Check role.
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', user.id)
-    .single();
-
-  if (!profile || profile.role !== 'creator') {
-    const url = request.nextUrl.clone();
-    url.pathname = '/';
-    return NextResponse.redirect(url);
-  }
-
-  return response;
 }
 
 export const config = {
