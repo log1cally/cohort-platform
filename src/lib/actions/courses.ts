@@ -11,13 +11,18 @@ const CreateCourseSchema = z.object({
   description: z.string().max(2000).optional().default(''),
 });
 
-export async function createCourse(formData: FormData) {
+/**
+ * Bound directly to <form action> on /courses/new, so it must resolve to
+ * void. On validation/DB failure we throw (surfaced by the nearest
+ * error boundary); on success we redirect (which throws internally).
+ */
+export async function createCourse(formData: FormData): Promise<void> {
   const parsed = CreateCourseSchema.safeParse({
     title: formData.get('title'),
     description: formData.get('description') ?? '',
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+    throw new Error(parsed.error.issues[0]?.message ?? 'Invalid input');
   }
 
   const { supabase, org } = await requireCreator();
@@ -52,7 +57,7 @@ export async function createCourse(formData: FormData) {
     .single();
 
   if (error || !course) {
-    return { error: error?.message ?? 'Failed to create course' };
+    throw new Error(error?.message ?? 'Failed to create course');
   }
 
   revalidatePath('/dashboard');
@@ -70,6 +75,10 @@ const UpdateCourseSchema = z.object({
     .transform((v) => v === true || v === 'on' || v === 'true'),
 });
 
+/**
+ * Called via useTransition from course-edit-form.tsx, so it returns a
+ * result object the client reads to show inline success/error.
+ */
 export async function updateCourse(formData: FormData) {
   const parsed = UpdateCourseSchema.safeParse({
     id: formData.get('id'),
@@ -101,9 +110,13 @@ export async function updateCourse(formData: FormData) {
   return { ok: true };
 }
 
-export async function deleteCourse(formData: FormData) {
+/**
+ * Intended for direct binding to a delete button form, so it resolves to
+ * void and throws on failure.
+ */
+export async function deleteCourse(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
-  if (!id) return { error: 'Missing id' };
+  if (!id) throw new Error('Missing id');
 
   const { supabase, org } = await requireCreator();
   const { error } = await supabase
@@ -111,7 +124,7 @@ export async function deleteCourse(formData: FormData) {
     .delete()
     .eq('id', id)
     .eq('tenant_id', org.id);
-  if (error) return { error: error.message };
+  if (error) throw new Error(error.message);
 
   revalidatePath('/dashboard');
   redirect('/dashboard');

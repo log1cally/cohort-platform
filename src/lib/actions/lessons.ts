@@ -13,14 +13,18 @@ const AddLessonSchema = z.object({
   drip_day: z.coerce.number().int().min(0).max(365),
 });
 
-export async function addLesson(formData: FormData) {
+/**
+ * Bound directly to <form action> on /courses/[id], so it resolves to void.
+ * Throws on failure; redirects to the new lesson on success.
+ */
+export async function addLesson(formData: FormData): Promise<void> {
   const parsed = AddLessonSchema.safeParse({
     course_id: formData.get('course_id'),
     title: formData.get('title'),
     drip_day: formData.get('drip_day') ?? 0,
   });
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? 'Invalid input' };
+    throw new Error(parsed.error.issues[0]?.message ?? 'Invalid input');
   }
 
   const { supabase, org } = await requireCreator();
@@ -32,7 +36,7 @@ export async function addLesson(formData: FormData) {
     .eq('id', parsed.data.course_id)
     .eq('tenant_id', org.id)
     .single();
-  if (!course) return { error: 'Course not found' };
+  if (!course) throw new Error('Course not found');
 
   // Append at the end.
   const { data: last } = await supabase
@@ -57,7 +61,7 @@ export async function addLesson(formData: FormData) {
     .single();
 
   if (error || !lesson) {
-    return { error: error?.message ?? 'Failed to add lesson' };
+    throw new Error(error?.message ?? 'Failed to add lesson');
   }
 
   revalidatePath(`/courses/${parsed.data.course_id}`);
@@ -78,6 +82,9 @@ const UpdateLessonSchema = z.object({
   drip_day: z.coerce.number().int().min(0).max(365),
 });
 
+/**
+ * Called via useTransition from lesson-edit-form.tsx; returns a result object.
+ */
 export async function updateLesson(formData: FormData) {
   const parsed = UpdateLessonSchema.safeParse({
     id: formData.get('id'),
@@ -116,7 +123,10 @@ const ReorderSchema = z.object({
   ordered_ids: z.array(z.string().uuid()).min(1),
 });
 
-/** Persist a new lesson order. Takes lesson ids in the desired display order. */
+/**
+ * Called from lesson-list.tsx via useTransition; returns a result object.
+ * Takes lesson ids in the desired display order.
+ */
 export async function reorderLessons(input: {
   course_id: string;
   ordered_ids: string[];
@@ -154,10 +164,13 @@ export async function reorderLessons(input: {
   return { ok: true };
 }
 
-export async function deleteLesson(formData: FormData) {
+/**
+ * Bound directly to <form action> on the lesson page, so it resolves to void.
+ */
+export async function deleteLesson(formData: FormData): Promise<void> {
   const id = String(formData.get('id') ?? '');
   const courseId = String(formData.get('course_id') ?? '');
-  if (!id || !courseId) return { error: 'Missing id' };
+  if (!id || !courseId) throw new Error('Missing id');
 
   const { supabase, org } = await requireCreator();
   const { error } = await supabase
@@ -165,10 +178,10 @@ export async function deleteLesson(formData: FormData) {
     .delete()
     .eq('id', id)
     .eq('tenant_id', org.id);
-  if (error) return { error: error.message };
+  if (error) throw new Error(error.message);
 
   revalidatePath(`/courses/${courseId}`);
-  return { ok: true };
+  redirect(`/courses/${courseId}`);
 }
 
 // ----------------- Assignments -----------------
@@ -193,6 +206,9 @@ const UpsertAssignmentSchema = z.object({
     .transform((v) => v === true || v === 'on' || v === 'true'),
 });
 
+/**
+ * Called via useTransition from assignment-editor.tsx; returns a result object.
+ */
 export async function upsertAssignment(formData: FormData) {
   const parsed = UpsertAssignmentSchema.safeParse({
     lesson_id: formData.get('lesson_id'),
@@ -252,6 +268,9 @@ export async function upsertAssignment(formData: FormData) {
   return { ok: true };
 }
 
+/**
+ * Called via useTransition from assignment-editor.tsx; returns a result object.
+ */
 export async function deleteAssignment(formData: FormData) {
   const lessonId = String(formData.get('lesson_id') ?? '');
   const courseId = String(formData.get('course_id') ?? '');
