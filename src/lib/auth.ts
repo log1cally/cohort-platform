@@ -12,32 +12,23 @@ import { createClient } from '@/lib/supabase/server';
  */
 export async function requireCreator() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+
+  const { data: { user }, error: userErr } = await supabase.auth.getUser();
+  console.log('[requireCreator] user:', user?.id ?? 'NONE', '| userErr:', userErr?.message ?? 'none');
+
   if (!user) redirect('/login');
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('id, email, full_name, role')
-    .eq('id', user.id)
-    .single();
+  const { data: profile, error: pErr } = await supabase
+    .from('profiles').select('id, email, full_name, role').eq('id', user.id).single();
+  console.log('[requireCreator] profile:', profile?.role ?? 'NONE', '| pErr:', pErr?.message ?? 'none');
 
   if (!profile || profile.role !== 'creator') redirect('/');
 
-  const { data: org } = await supabase
-    .from('organisations')
-    .select('*')
-    .eq('owner_user_id', user.id)
-    .single();
+  const { data: org, error: oErr } = await supabase
+    .from('organisations').select('*').eq('owner_user_id', user.id).single();
+  console.log('[requireCreator] org:', org?.id ?? 'NONE', '| oErr:', oErr?.message ?? 'none');
 
-  // Trigger creates this row automatically — but if signup somehow
-  // skipped it (manual user insert, migration), surface a clear error.
-  if (!org) {
-    throw new Error(
-      'No organisation found for creator. Expected handle_new_user trigger to have created one.',
-    );
-  }
+  if (!org) throw new Error('No organisation found for creator. ...');
 
   return { supabase, user, profile, org };
 }

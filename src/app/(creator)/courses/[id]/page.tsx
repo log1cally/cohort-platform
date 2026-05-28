@@ -141,11 +141,7 @@ export default async function CourseEditPage({
           <CardBody className="p-0">
             {!org.stripe_onboarded ? (
               <p className="px-5 py-6 text-sm text-neutral-500">
-                Connect Stripe to open paid cohorts.{' '}
-                <Link href="/onboarding/stripe" className="underline">
-                  Set up payments
-                </Link>
-                .
+                Connect Stripe to open paid cohorts.
               </p>
             ) : cohortList.length === 0 ? (
               <p className="px-5 py-6 text-sm text-neutral-500">
@@ -182,6 +178,7 @@ export default async function CourseEditPage({
             )}
           </CardBody>
         </Card>
+          
 
         {/* Share this with students once published */}
         {course.is_published && (
