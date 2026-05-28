@@ -26,13 +26,13 @@ export default function LoginPage() {
     }
 
     // Determine destination by checking org ownership
-    const { data: org } = await supabase
-      .from('organisations')
-      .select('id')
-      .eq('owner_user_id', data.user.id)
-      .maybeSingle()
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('role')
+      .eq('id', data.user.id)
+      .single()
 
-    router.push(org ? '/dashboard' : '/learn')
+    router.push(profile?.role === 'creator' ? '/dashboard' : '/learn')
     router.refresh()
   }
 
