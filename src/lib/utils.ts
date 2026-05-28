@@ -22,3 +22,10 @@ export function formatDate(iso: string | Date) {
 export function cn(...classes: Array<string | false | null | undefined>) {
   return classes.filter(Boolean).join(' ');
 }
+
+export function formatMoney(cents: number, currency = 'gbp') {
+  return new Intl.NumberFormat('en-GB', {
+    style: 'currency',
+    currency: currency.toUpperCase(),
+  }).format(cents / 100);
+}

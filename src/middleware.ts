@@ -1,27 +1,21 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { updateSession } from '@/lib/supabase/middleware';
 
-/** Creator-only sections covered by this milestone. */
+// Creator-only sections.
 const CREATOR_PREFIXES = ['/dashboard', '/courses'];
 
-function isCreatorPath(pathname: string) {
-  return CREATOR_PREFIXES.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+function hasPrefix(pathname: string, prefixes: string[]) {
+  return prefixes.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 export async function middleware(request: NextRequest) {
-  const { pathname } = request.nextUrl;
   try {
     const { response, supabase, user } = await updateSession(request);
+    const { pathname } = request.nextUrl;
 
-    console.log('[mw] path:', pathname, '| isCreatorPath:', isCreatorPath(pathname));
-    console.log('[mw] user:', user?.id ?? 'NONE');
-
-    if (!isCreatorPath(pathname)) return response;
+    if (!hasPrefix(pathname, CREATOR_PREFIXES)) return response;
 
     if (!user) {
-      console.log('[mw] -> redirect /login (no user)');
       const url = request.nextUrl.clone();
       url.pathname = '/login';
       url.searchParams.set('redirectTo', pathname);
@@ -29,35 +23,29 @@ export async function middleware(request: NextRequest) {
     }
 
     const { data: profile, error } = await supabase
-      .from('profiles').select('role').eq('id', user.id).single();
+      .from('profiles')
+      .select('role')
+      .eq('id', user.id)
+      .single();
 
-    console.log('[mw] profile:', profile, '| error:', error?.message ?? 'none');
+    // Fail-open: if the role can't be read here, let the page's
+    // requireCreator() be the authority instead of bouncing a valid creator.
+    if (error || !profile) return response;
 
-    if (error || !profile) {
-      console.log('[mw] -> fail-open (let through, layout will gate)');
-      return response;
-    }
     if (profile.role !== 'creator') {
-      console.log('[mw] -> redirect / (role:', profile.role, ')');
       const url = request.nextUrl.clone();
       url.pathname = '/';
       return NextResponse.redirect(url);
     }
 
-    console.log('[mw] -> allow');
     return response;
-  } catch (e) {
-    console.error('[mw] THREW:', e);
+  } catch {
     return NextResponse.next({ request });
   }
 }
 
 export const config = {
-  matcher: [
-    /*
-     * Run on everything except static assets. The handler itself
-     * decides whether the path is creator-scoped.
-     */
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
-  ],
+  // Stripe onboarding enforcement lives in the cohort pages/actions, not here,
+  // so /onboarding and public routes (/c, /learn) are intentionally not matched.
+  matcher: ['/dashboard/:path*', '/courses/:path*'],
 };
