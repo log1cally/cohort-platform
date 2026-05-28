@@ -18,65 +18,84 @@ function appUrl() {
 
 /**
  * Begin (or resume) Stripe Connect onboarding for the creator's org.
- * Creates the connected account if needed, stores its id, then redirects
- * the creator to Stripe's hosted onboarding.
  */
 export async function startStripeOnboarding(): Promise<void> {
   const { user, org } = await requireCreator();
   const admin = createAdminClient();
-
   let accountId = org.stripe_account;
-  if (!accountId) {
-    accountId = await createConnectAccount({
-      orgId: org.id,
-      email: user.email ?? undefined,
-      orgName: org.name,
+  let redirectUrl: string;
+
+  try {
+    // 1. Create Stripe Account if it doesn't exist
+    if (!accountId) {
+      accountId = await createConnectAccount({
+        orgId: org.id,
+        email: user.email ?? undefined,
+        orgName: org.name,
+      });
+
+      const { error } = await admin
+        .from('organisations')
+        .update({ stripe_account: accountId })
+        .eq('id', org.id);
+        
+      if (error) throw new Error(`Database Update Failed: ${error.message}`);
+    }
+
+    // 2. Generate the Link
+    const base = appUrl();
+    redirectUrl = await createOnboardingLink({
+      accountId,
+      returnUrl: `${base}/onboarding/stripe?status=return`,
+      refreshUrl: `${base}/onboarding/stripe?status=refresh`,
     });
-    const { error } = await admin
-      .from('organisations')
-      .update({ stripe_account: accountId })
-      .eq('id', org.id);
-    if (error) throw new Error(error.message);
+
+  } catch (error) {
+    // This logs directly to Vercel/Server console so you can see the exact failure
+    console.error('CRITICAL: Stripe Onboarding Action Failed:', error);
+    throw new Error('Failed to initialize onboarding with Stripe. Please try again.');
   }
 
-  const base = appUrl();
-  const url = await createOnboardingLink({
-    accountId,
-    returnUrl: `${base}/onboarding/stripe?status=return`,
-    refreshUrl: `${base}/onboarding/stripe?status=refresh`,
-  });
+  // CRITICAL: Next.js redirect() must be called OUTSIDE of the try/catch block
+  redirect(redirectUrl);
+}
 
-  redirect(url);
-}
-export async function refreshStripeStatusAction(): Promise<void> {
-  await refreshStripeStatus();
-}
 /**
- * Re-check the connected account's status and mirror it into
- * organisations.stripe_onboarded. Called on return from Stripe and from a
- * manual "Refresh" button.
+ * Re-check the connected account's status
  */
 export async function refreshStripeStatus() {
-  const { org } = await requireCreator();
-  if (!org.stripe_account) return { error: 'No Stripe account yet' };
+  try {
+    const { org } = await requireCreator();
+    if (!org.stripe_account) return { error: 'No Stripe account yet' };
 
-  const status = await getAccountStatus(org.stripe_account);
-  const admin = createAdminClient();
-  const { error } = await admin
-    .from('organisations')
-    .update({
-      // We treat "onboarded" as "can accept charges".
-      stripe_onboarded: status.detailsSubmitted && status.chargesEnabled,
-    })
-    .eq('id', org.id);
-  if (error) return { error: error.message };
+    // Set a race/timeout wrapper if getAccountStatus doesn't have internal timeouts
+    const status = await getAccountStatus(org.stripe_account);
+    const admin = createAdminClient();
+    
+    const { error } = await admin
+      .from('organisations')
+      .update({
+        stripe_onboarded: status.detailsSubmitted && status.chargesEnabled,
+      })
+      .eq('id', org.id);
 
-  revalidatePath('/onboarding/stripe');
-  revalidatePath('/dashboard');
-  return {
-    ok: true,
-    chargesEnabled: status.chargesEnabled,
-    payoutsEnabled: status.payoutsEnabled,
-    detailsSubmitted: status.detailsSubmitted,
-  };
+    if (error) throw new Error(`Database sync failed: ${error.message}`);
+
+    revalidatePath('/onboarding/stripe');
+    revalidatePath('/dashboard');
+
+    return {
+      ok: true,
+      chargesEnabled: status.chargesEnabled,
+      payoutsEnabled: status.payoutsEnabled,
+      detailsSubmitted: status.detailsSubmitted,
+    };
+  } catch (error: any) {
+    console.error('CRITICAL: Refresh Stripe Status Failed:', error);
+    return { error: error.message || 'An unexpected error occurred while refreshing status.' };
+  }
+}
+
+export async function refreshStripeStatusAction(): Promise<void> {
+  await refreshStripeStatus();
 }
