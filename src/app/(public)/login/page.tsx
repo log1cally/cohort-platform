@@ -29,7 +29,7 @@ export default function LoginPage() {
     const { data: org } = await supabase
       .from('organisations')
       .select('id')
-      .eq('owner_id', data.user.id)
+      .eq('owner_user_id', data.user.id)
       .maybeSingle()
 
     router.push(org ? '/dashboard' : '/learn')
