@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireCreator } from '@/lib/auth';
 import {
   createConnectAccount,
+  createDashboardLoginLink,
   createOnboardingLink,
   getAccountStatus,
 } from '@/lib/stripe/connect';
@@ -73,4 +74,23 @@ export async function refreshStripeStatusAction(): Promise<void> {
   await refreshStripeStatus();
   revalidatePath('/onboarding/stripe');
   revalidatePath('/dashboard');
+}
+
+/**
+ * Take the creator to their Stripe-hosted dashboard for the connected
+ * account. Requires `stripe_onboarded = true` — otherwise the dashboard
+ * doesn't exist yet and Stripe would error.
+ */
+export async function openStripeDashboard(): Promise<void> {
+  const { org } = await requireCreator();
+
+  if (!org.stripe_account) {
+    throw new Error('No Stripe account yet — set up payments first.');
+  }
+  if (!org.stripe_onboarded) {
+    throw new Error('Finish Stripe onboarding before opening the dashboard.');
+  }
+
+  const url = await createDashboardLoginLink(org.stripe_account);
+  redirect(url);
 }
