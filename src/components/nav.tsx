@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import LogoutButton from './logout-button'
+import ThemeToggle from '@/components/theme-toggle' // Import the toggle button
 
 export default async function Nav() {
   const supabase = await createClient()
@@ -18,8 +19,14 @@ export default async function Nav() {
           YourSiteName
         </Link>
 
-        {/* Dynamic Navigation Links */}
+        {/* Dynamic Navigation Links + Global Action Tray */}
         <div className="flex items-center gap-2 sm:gap-4">
+          
+          {/* Theme Toggle Button integrated right into the layout array */}
+          <div className="pr-1 sm:pr-2 border-r border-slate-200 dark:border-slate-800 flex items-center h-6">
+            <ThemeToggle />
+          </div>
+
           {user ? (
             <>
               <Link 
@@ -35,14 +42,13 @@ export default async function Nav() {
                 Account
               </Link>
               
-              {/* Optional wrapper or adjustments depending on your custom LogoutButton's internal styles */}
               <div className="pl-1">
                 <LogoutButton />
               </div>
             </>
           ) : (
             <>
-              {/* Log In - Subtle Slate link */}
+              {/* Log In */}
               <Link
                 href="/login"
                 className="rounded-lg px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white transition-all duration-150"
@@ -50,7 +56,7 @@ export default async function Nav() {
                 Log in
               </Link>
               
-              {/* Sign Up - Solid Blue Primary Button */}
+              {/* Sign Up */}
               <Link
                 href="/signup"
                 className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm shadow-blue-600/5 hover:bg-blue-500 active:scale-[0.98] transition-all duration-150"
