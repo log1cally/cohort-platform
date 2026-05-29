@@ -5,7 +5,6 @@ import { redirect } from 'next/navigation';
 import { requireCreator } from '@/lib/auth';
 import {
   createConnectAccount,
-  createDashboardLoginLink,
   createOnboardingLink,
   getAccountStatus,
 } from '@/lib/stripe/connect';
