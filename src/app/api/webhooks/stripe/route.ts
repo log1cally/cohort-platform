@@ -18,6 +18,7 @@ export const dynamic = 'force-dynamic';
  * otherwise.
  */
 export async function POST(req: NextRequest) {
+  console.log('POST function called');
   const sig = req.headers.get('stripe-signature');
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   if (!sig || !secret) {
