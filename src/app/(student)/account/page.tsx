@@ -136,7 +136,6 @@ export default function AccountPage() {
           id: userId,
           full_name: fullName,
           avatar_url: avatarUrl,
-          updated_at: new Date().toISOString(),
         });
 
       if (error) throw error;
