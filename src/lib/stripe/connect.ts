@@ -103,9 +103,12 @@ export async function createCohortCheckoutSession(params: {
       line_items: [{ price: params.priceId, quantity: 1 }],
       payment_intent_data: {
         application_fee_amount: calcApplicationFee(params.amountCents),
+        // ← mirror metadata to the PaymentIntent so refund/charge events
+        //   can also identify the cohort + student.
+        metadata: { cohort_id: params.cohortId, student_id: params.studentId },
       },
       customer_email: params.customerEmail,
-      // Mirror identifiers on both the session and the payment intent.
+      client_reference_id: params.studentId,
       metadata: { cohort_id: params.cohortId, student_id: params.studentId },
       success_url: params.successUrl,
       cancel_url: params.cancelUrl,

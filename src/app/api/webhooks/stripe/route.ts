@@ -50,14 +50,21 @@ export async function POST(req: NextRequest) {
 
     case 'checkout.session.completed': {
       const session = event.data.object as Stripe.Checkout.Session;
+      console.log('[webhook] checkout.session.completed', {
+        id: session.id,
+        payment_status: session.payment_status,
+        metadata: session.metadata,
+      });
 
-      // Only act on paid sessions.
-      if (session.payment_status !== 'paid') break;
+      if (session.payment_status !== 'paid') {
+        console.log('[webhook] not paid — bailing');
+        break;
+      }
 
       const cohortId = session.metadata?.cohort_id;
       const studentId = session.metadata?.student_id;
       if (!cohortId || !studentId) {
-        // Nothing we can do without identifiers; ack so Stripe stops retrying.
+        console.log('[webhook] missing metadata — bailing', { cohortId, studentId });
         break;
       }
 
@@ -66,20 +73,17 @@ export async function POST(req: NextRequest) {
           ? session.payment_intent
           : (session.payment_intent?.id ?? null);
 
-      // Idempotent insert: unique(cohort_id, student_id) means a duplicate
-      // webhook delivery won't create a second row.
+      console.log('[webhook] upserting enrolment', { cohortId, studentId, paymentIntentId });
+
       const { error } = await admin.from('cohort_enrolments').upsert(
-        {
-          cohort_id: cohortId,
-          student_id: studentId,
-          stripe_payment_intent: paymentIntentId,
-        },
+        { cohort_id: cohortId, student_id: studentId, stripe_payment_intent: paymentIntentId },
         { onConflict: 'cohort_id,student_id' },
       );
       if (error) {
-        // Return 500 so Stripe retries delivery.
+        console.error('[webhook] upsert error', error);
         return NextResponse.json({ error: error.message }, { status: 500 });
       }
+      console.log('[webhook] enrolment row created/updated');
       break;
     }
 
