@@ -127,25 +127,27 @@ export default function AccountPage() {
   const handleUpdateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      setUpdating(true);
-      setMessage({ type: '', text: '' });
+        setUpdating(true);
+        setMessage({ type: '', text: '' });
 
-      const { error } = await supabase
+        // Changed from .upsert() to .update()
+        const { error } = await supabase
         .from('profiles')
-        .upsert({
-          id: userId,
-          full_name: fullName,
-          avatar_url: avatarUrl,
-        });
+        .update({
+            full_name: fullName,
+            avatar_url: avatarUrl,
+            // updated_at: new Date().toISOString(), // Include this if your schema has an updated_at column
+        })
+        .eq('id', userId); // Identifies the specific row to update
 
-      if (error) throw error;
-      setMessage({ type: 'success', text: 'Profile updated successfully!' });
+        if (error) throw error;
+        setMessage({ type: 'success', text: 'Profile updated successfully!' });
     } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Failed to update profile.' });
+        setMessage({ type: 'error', text: error.message || 'Failed to update profile.' });
     } finally {
-      setUpdating(false);
+        setUpdating(false);
     }
-  };
+};
 
   // Sign out handler
   const handleSignOut = async () => {

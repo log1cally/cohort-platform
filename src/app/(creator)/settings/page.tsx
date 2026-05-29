@@ -146,7 +146,6 @@ export default function CreatorSettingsPage() {
         id: userId,
         full_name: fullName,
         avatar_url: avatarUrl,
-        updated_at: new Date().toISOString(),
       });
 
       // Update or Insert Organization settings
