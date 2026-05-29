@@ -1,296 +1,211 @@
 'use client';
 
-import { useState, useEffect, ChangeEvent } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-
-const MAX_BYTES = 5 * 1024 * 1024; // 5MB
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 
 export default function CreatorSettingsPage() {
   const router = useRouter();
   const supabase = createClient();
-  
-  // Loading states
+
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  
-  // Auth state
-  const [userId, setUserId] = useState<string | null>(null);
 
-  // Profile fields (profiles)
-  const [fullName, setFullName] = useState('');
-  const [avatarUrl, setAvatarUrl] = useState('');
-
-  // Organization fields (organisations)
   const [orgId, setOrgId] = useState<string | null>(null);
   const [orgName, setOrgName] = useState('');
   const [orgSlug, setOrgSlug] = useState('');
   const [stripeAccount, setStripeAccount] = useState<string | null>(null);
   const [stripeOnboarded, setStripeOnboarded] = useState(false);
 
-  // Feedback notifications
+  // Track the auto-generated slug so we only update it from name changes
+  // while the user hasn't manually edited the slug.
+  const [autoSlug, setAutoSlug] = useState('');
+
   const [message, setMessage] = useState({ type: '', text: '' });
 
-  // 1. Fetch data on mount
   useEffect(() => {
-    async function loadCreatorData() {
+    async function load() {
       try {
-        const { data: { user }, error: userError } = await supabase.auth.getUser();
-        if (userError || !user) {
-          router.push('/login');
+        const {
+          data: { user },
+          error: userErr,
+        } = await supabase.auth.getUser();
+        if (userErr || !user) {
+          router.push('/login?redirectTo=/settings');
           return;
         }
-        setUserId(user.id);
 
-        // Fetch both Profile and Owned Organization in parallel
-        const [profileRes, orgRes] = await Promise.all([
-          supabase
-            .from('profiles')
-            .select('full_name, avatar_url')
-            .eq('id', user.id)
-            .single(),
-          supabase
-            .from('organisations')
-            .select('id, name, slug, stripe_account, stripe_onboarded')
-            .eq('owner_user_id', user.id)
-            .maybeSingle() // Returns null safely if they don't own an org yet
-        ]);
+        const { data: org, error: orgErr } = await supabase
+          .from('organisations')
+          .select('id, name, slug, stripe_account, stripe_onboarded')
+          .eq('owner_user_id', user.id)
+          .maybeSingle();
+        if (orgErr) throw orgErr;
 
-        // Handle profile mapping
-        if (profileRes.error && profileRes.error.code !== 'PGRST116') throw profileRes.error;
-        if (profileRes.data) {
-          setFullName(profileRes.data.full_name || '');
-          setAvatarUrl(profileRes.data.avatar_url || '');
+        // Students hitting this page get bounced to /account.
+        if (!org) {
+          router.push('/account');
+          return;
         }
 
-        // Handle organization mapping
-        if (orgRes.error) throw orgRes.error;
-        if (orgRes.data) {
-          setOrgId(orgRes.data.id);
-          setOrgName(orgRes.data.name || '');
-          setOrgSlug(orgRes.data.slug || '');
-          setStripeAccount(orgRes.data.stripe_account);
-          setStripeOnboarded(orgRes.data.stripe_onboarded);
-        }
-      } catch (error: any) {
-        setMessage({ type: 'error', text: 'Failed to populate creator settings.' });
+        setOrgId(org.id);
+        setOrgName(org.name || '');
+        setOrgSlug(org.slug || '');
+        setAutoSlug(slugify(org.name || ''));
+        setStripeAccount(org.stripe_account);
+        setStripeOnboarded(org.stripe_onboarded);
+      } catch (err) {
+        setMessage({
+          type: 'error',
+          text:
+            err instanceof Error
+              ? err.message
+              : 'Failed to load settings.',
+        });
       } finally {
         setLoading(false);
       }
     }
+    load();
+  }, [router, supabase]);
 
-    loadCreatorData();
-  }, [router]);
-
-  // Helper to auto-slugify text input
-  const handleOrgNameChange = (nameValue: string) => {
-    setOrgName(nameValue);
-    const generatedSlug = nameValue
+  function slugify(s: string) {
+    return s
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)+/g, '');
-    setOrgSlug(generatedSlug);
-  };
-
-  // 2. Add New Avatar File to Storage (Stays an insert/upload operation)
-  const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-  try {
-    setUploading(true);
-    setMessage({ type: '', text: '' });
-
-    if (!event.target.files || event.target.files.length === 0) return;
-    const file = event.target.files[0];
-
-    // Pack file into FormData
-    const fd = new FormData();
-    fd.append('file', file);
-
-    // Hit the shared API endpoint
-    const res = await fetch('/api/upload/avatar', {
-      method: 'POST',
-      body: fd,
-    });
-    
-    const json = await res.json();
-    if (!res.ok) throw new Error(json.error || 'Upload failed');
-
-    // Update local state with the returned public URL
-    setAvatarUrl(json.publicUrl);
-    setMessage({ type: 'success', text: 'New avatar uploaded! Save changes below to preserve it.' });
-  } catch (error: any) {
-    setMessage({ type: 'error', text: error.message || 'Avatar upload failed.' });
-  } finally {
-    setUploading(false);
   }
-};
 
-  // 3. Save Settings via UPDATE Only
-  const handleSaveSettings = async (e: React.FormEvent) => {
+  function handleOrgNameChange(value: string) {
+    setOrgName(value);
+    // Only auto-sync slug while it matches the previously auto-generated one
+    // (i.e. the user hasn't manually customised it).
+    if (orgSlug === autoSlug) {
+      const next = slugify(value);
+      setOrgSlug(next);
+      setAutoSlug(next);
+    } else {
+      setAutoSlug(slugify(value));
+    }
+  }
+
+  async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     try {
       setUpdating(true);
       setMessage({ type: '', text: '' });
-
-      // Guaranteed UPDATE only for Personal Profile
-      const profilePromise = supabase
-        .from('profiles')
-        .update({
-          full_name: fullName,
-          avatar_url: avatarUrl,
-        })
-        .eq('id', userId);
-
-      // Guaranteed UPDATE only for Organization
-      const orgPromise = supabase
+      const { error } = await supabase
         .from('organisations')
-        .update({
-          name: orgName,
-          slug: orgSlug,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', orgId);
-
-      const [profileResult, orgResult] = await Promise.all([profilePromise, orgPromise]);
-
-      if (profileResult.error) throw profileResult.error;
-      if (orgResult.error) throw orgResult.error;
-
-      setMessage({ type: 'success', text: 'All business settings updated successfully!' });
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Failed to update business configuration.' });
+        .update({ name: orgName, slug: orgSlug })
+        .eq('id', orgId!);
+      if (error) {
+        // Catch slug-collision errors specifically so the message is useful.
+        if (error.code === '23505') {
+          throw new Error(
+            'That slug is already taken. Try a different one.',
+          );
+        }
+        throw error;
+      }
+      setMessage({ type: 'success', text: 'Saved.' });
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Failed to save.',
+      });
     } finally {
       setUpdating(false);
     }
-  };
+  }
 
-  // 4. Trigger Stripe Connect Onboarding Link Creation
-  const handleStripeConnect = async () => {
-    try {
-      setMessage({ type: '', text: '' });
-      const response = await fetch('/api/stripe/connect', { 
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ orgId })
-      });
-      const data = await response.json();
-      
-      if (data.url) {
-        router.push(data.url);
-      } else {
-        throw new Error(data.error || 'Failed to initiate Stripe connection.');
-      }
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Stripe initialization failed.' });
-    }
-  };
+  function handleStripeConnect() {
+    // Delegates to the M3 onboarding page (which calls
+    // startStripeOnboarding → accounts.create / accountLinks.create).
+    router.push('/onboarding/stripe');
+  }
 
   if (loading) {
-    return <div className="p-8 text-center text-gray-500">Loading configurations...</div>;
+    return (
+      <div className="p-8 text-center text-neutral-500">Loading…</div>
+    );
   }
 
   return (
-    <div className="max-w-2xl mx-auto mt-10 p-6 bg-white rounded-lg shadow-md border border-gray-100 mb-12">
-      <h1 className="text-2xl font-bold mb-1 text-gray-800">Creator Hub</h1>
-      <p className="text-sm text-gray-500 mb-6">Manage your brand profile, studio details, and payout distributions.</p>
+    <div className="max-w-2xl mx-auto mt-10 p-6 bg-white rounded-lg shadow-md border border-neutral-100 mb-12">
+      <h1 className="text-2xl font-bold mb-1 text-neutral-900">
+        Creator settings
+      </h1>
+      <p className="text-sm text-neutral-500 mb-6">
+        Organisation and payouts.{' '}
+        <Link
+          href="/account"
+          className="underline hover:text-neutral-900"
+        >
+          Personal profile is in Account.
+        </Link>
+      </p>
 
       {message.text && (
-        <div className={`p-3 rounded-md mb-6 text-sm ${
-          message.type === 'success' ? 'bg-green-50 text-green-700 font-medium' : 'bg-red-50 text-red-700'
-        }`}>
+        <div
+          className={`p-3 rounded-md mb-6 text-sm ${
+            message.type === 'success'
+              ? 'bg-green-50 text-green-700 font-medium'
+              : 'bg-red-50 text-red-700'
+          }`}
+        >
           {message.text}
         </div>
       )}
 
-      {/* Brand Identity / Avatar Section */}
-      <div className="flex flex-col sm:flex-row items-center gap-6 pb-6 mb-6 border-b border-gray-100">
-        <div className="relative w-24 h-24">
-          {avatarUrl ? (
-            <img 
-              src={avatarUrl} 
-              alt="Brand Avatar" 
-              className="w-24 h-24 rounded-full object-cover border border-gray-200 shadow-inner"
-            />
-          ) : (
-            <div className="w-24 h-24 rounded-full bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-500 font-semibold text-2xl">
-              {orgName ? orgName.charAt(0).toUpperCase() : (fullName ? fullName.charAt(0).toUpperCase() : '?')}
-            </div>
-          )}
-          {uploading && (
-            <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center text-xs text-white backdrop-blur-[1px]">
-              Uploading...
-            </div>
-          )}
-        </div>
-        
-        <div className="text-center sm:text-left">
-          <label className="cursor-pointer inline-block bg-white border border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium py-1.5 px-4 rounded-md shadow-sm transition-colors mb-1">
-            {uploading ? 'Uploading image...' : 'Change Logo / Photo'}
-            <input 
-              type="file" 
-              className="hidden" 
-              accept="image/*" 
-              onChange={handleAvatarUpload} 
-              disabled={uploading}
-            />
-          </label>
-          <p className="text-xs text-gray-400">Square PNG, JPEG, WebP or GIF up to 5MB.</p>
-        </div>
-      </div>
-
-      {/* Core Setup Form */}
-      <form onSubmit={handleSaveSettings} className="space-y-6">
-        
-        {/* Personal Details Row */}
+      <form onSubmit={handleSave} className="space-y-6">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-3">Owner Information</h2>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Primary Owner Full Name</label>
-            <input
-              type="text"
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-              placeholder="e.g. Jane Doe"
-              required
-            />
-          </div>
-        </div>
-
-        <hr className="border-gray-100" />
-
-        {/* Studio / Org Details */}
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-3">Studio Profile</h2>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400 mb-3">
+            Organisation
+          </h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Organization / Brand Name</label>
+              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                Name
+              </label>
               <input
                 type="text"
                 value={orgName}
                 onChange={(e) => handleOrgNameChange(e.target.value)}
-                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-                placeholder="Creative Lab Co."
+                className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                placeholder="Dizzy Otter"
                 required
               />
+              <p className="mt-1 text-xs text-neutral-500">
+                Shown to students on your course pages.
+              </p>
             </div>
-
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Unique Slug URL</label>
-              <div className="relative flex rounded-md shadow-sm">
-                <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-gray-300 bg-gray-50 text-gray-500 text-xs">
-                  /
+              <label className="block text-sm font-medium text-neutral-700 mb-1">
+                Public URL
+              </label>
+              <div className="flex rounded-md shadow-sm">
+                <span className="inline-flex items-center px-3 rounded-l-md border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-500 text-xs">
+                  /c/
                 </span>
                 <input
                   type="text"
                   value={orgSlug}
-                  onChange={(e) => setOrgSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))}
-                  className="w-full border border-gray-300 rounded-r-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all"
-                  placeholder="creative-lab"
+                  onChange={(e) =>
+                    setOrgSlug(
+                      e.target.value
+                        .toLowerCase()
+                        .replace(/[^a-z0-9-]/g, ''),
+                    )
+                  }
+                  className="w-full border border-neutral-300 rounded-r-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+                  placeholder="dizzy-otter"
                   required
                 />
               </div>
+              <p className="mt-1 text-xs text-neutral-500">
+                Lowercase letters, numbers, and hyphens. Must be unique.
+              </p>
             </div>
           </div>
         </div>
@@ -298,61 +213,59 @@ export default function CreatorSettingsPage() {
         <button
           type="submit"
           disabled={updating}
-          className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-colors disabled:bg-indigo-400"
+          className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-colors disabled:opacity-50"
         >
-          {updating ? 'Saving all settings...' : 'Save Changes'}
+          {updating ? 'Saving…' : 'Save'}
         </button>
       </form>
 
-      <hr className="my-6 border-gray-200" />
+      <hr className="my-6 border-neutral-200" />
 
-      {/* Stripe Connect Integration & Billing Section */}
       <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-gray-400 mb-3">Payouts & Billing</h2>
-        <div className="p-4 rounded-lg bg-gray-50 border border-gray-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-neutral-400 mb-3">
+          Payouts
+        </h2>
+        <div className="p-4 rounded-lg bg-neutral-50 border border-neutral-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-sm font-semibold text-gray-800">Stripe Marketplace Payouts</span>
+              <span className="text-sm font-semibold text-neutral-900">
+                Stripe Connect
+              </span>
               {stripeOnboarded ? (
                 <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-green-100 text-green-800">
-                  Connected & Active
+                  Active
                 </span>
               ) : stripeAccount ? (
                 <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-yellow-100 text-yellow-800">
-                  Pending Setup
+                  Pending
                 </span>
               ) : (
-                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-800">
-                  Not Connected
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-neutral-200 text-neutral-700">
+                  Not connected
                 </span>
               )}
             </div>
-            <p className="text-xs text-gray-500 max-w-md">
-              Connect your bank account via Stripe Connect to collect subscription revenue and handle automatic billing operations.
+            <p className="text-xs text-neutral-500 max-w-md">
+              Connect Stripe to charge for cohorts. Test mode only.
             </p>
             {stripeAccount && (
-              <p className="text-xs font-mono text-gray-400 mt-1.5">Acct ID: {stripeAccount}</p>
+              <p className="text-xs font-mono text-neutral-400 mt-1.5">
+                {stripeAccount}
+              </p>
             )}
           </div>
-
           <button
             type="button"
             onClick={handleStripeConnect}
-            disabled={!orgId}
-            className={`w-full sm:w-auto font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-all text-center ${
-              stripeOnboarded
-                ? 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
-                : 'bg-slate-900 text-white hover:bg-slate-800 disabled:bg-gray-300'
-            }`}
+            className="w-full sm:w-auto font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-all text-center bg-neutral-900 text-white hover:bg-neutral-800"
           >
-            {stripeOnboarded ? 'Manage Stripe Account' : 'Link Stripe Account'}
+            {stripeOnboarded
+              ? 'Manage'
+              : stripeAccount
+                ? 'Continue onboarding'
+                : 'Set up payments'}
           </button>
         </div>
-        {!orgId && (
-          <p className="text-xs text-red-500 mt-2">
-            * Please name and save your organization profile before enabling Stripe Connect.
-          </p>
-        )}
       </div>
     </div>
   );
