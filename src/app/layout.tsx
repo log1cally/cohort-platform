@@ -14,8 +14,10 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body>
+    // 1. "suppressHydrationWarning" prevents errors if you add a dark/light mode toggle provider later
+    <html lang="en" suppressHydrationWarning>
+      {/* 2. "antialiased" gives you that smooth, modern font rendering Tailwind is famous for */}
+      <body className="antialiased">
         <Nav />
         {children}
       </body>
