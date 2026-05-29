@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 
 const SubmitSchema = z.object({
-  lesson_id: z.string().uuid(),       // still passed in from the UI for path-building / RLS
+  lesson_id: z.string().uuid(),       // passed from UI — used to resolve the assignment, NOT written to submissions
   cohort_id: z.string().uuid(),
   content_md: z.string().min(1).max(20_000),
   files: z.string().url().nullable().optional(),
@@ -18,13 +18,14 @@ const SubmitSchema = z.object({
  * Resolution chain:
  *   lesson_id → assignment (one per lesson) → submission keyed by
  *   (assignment_id, student_id).
+ *
+ * IMPORTANT: `submissions` has no `lesson_id` column — only `assignment_id`.
+ * The `lesson_id` here is only used to look up which assignment to write to.
  */
 export async function submitAssignment(formData: FormData): Promise<void> {
   const filesRaw = formData.get('files');
   const files =
-    typeof filesRaw === 'string' && filesRaw.length > 0
-      ? filesRaw
-      : null;
+    typeof filesRaw === 'string' && filesRaw.length > 0 ? filesRaw : null;
 
   const parsed = SubmitSchema.safeParse({
     lesson_id: formData.get('lesson_id'),
@@ -42,8 +43,8 @@ export async function submitAssignment(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
 
-  // Look up the assignment for this lesson (RLS allows reading an unlocked
-  // lesson's assignment for an enrolled student).
+  // Resolve lesson_id → assignment. The student must be enrolled and the
+  // lesson must be unlocked; RLS on `assignments` enforces both.
   const { data: assignment, error: aErr } = await supabase
     .from('assignments')
     .select('id, tenant_id, lesson_id')
@@ -53,7 +54,8 @@ export async function submitAssignment(formData: FormData): Promise<void> {
     throw new Error('Assignment not available');
   }
 
-  // Has the student already submitted for this assignment?
+  // Look up an existing submission for (assignment, student) — unique pair
+  // per the schema's unique (assignment_id, student_id) constraint.
   const { data: existing } = await supabase
     .from('submissions')
     .select('id')
@@ -67,7 +69,7 @@ export async function submitAssignment(formData: FormData): Promise<void> {
       .update({
         content_md: parsed.data.content_md,
         files: parsed.data.files,
-        status: 'submitted',           // re-submission resets review state
+        status: 'submitted',          // re-submission resets the review state
         submitted_at: new Date().toISOString(),
       })
       .eq('id', existing.id)
@@ -81,7 +83,7 @@ export async function submitAssignment(formData: FormData): Promise<void> {
       student_id: user.id,
       content_md: parsed.data.content_md,
       files: parsed.data.files,
-      // status, submitted_at default in DB
+      // status defaults to 'submitted', submitted_at defaults to now()
     });
     if (error) throw new Error(error.message);
   }
