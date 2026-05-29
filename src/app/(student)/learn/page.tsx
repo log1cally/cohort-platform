@@ -7,10 +7,8 @@ import { formatDate } from '@/lib/utils';
 export const dynamic = 'force-dynamic';
 
 /**
- * Minimal student home. Lists the cohorts the signed-in user is enrolled in.
- * After paying, Stripe sends them here (?enrolled=1). The enrolment row is
- * created by the webhook, which may land a moment after redirect — so we
- * show a gentle "processing" note if nothing is there yet.
+ * Student home — lists cohorts they're enrolled in.
+ * Each card links to /learn/<cohort_id> for the cohort's lesson list.
  */
 export default async function LearnPage({
   searchParams,
@@ -25,7 +23,6 @@ export default async function LearnPage({
   } = await supabase.auth.getUser();
   if (!user) redirect('/login?redirectTo=/learn');
 
-  // Enrolments visible via RLS ("students read own enrolments").
   const { data: rows } = await supabase
     .from('cohort_enrolments')
     .select(
@@ -66,20 +63,23 @@ export default async function LearnPage({
                   ? cohort.course[0]
                   : cohort.course
                 : null;
+              if (!cohort) return null;
               return (
-                <Card key={e.id}>
-                  <CardBody className="flex items-center justify-between gap-4">
-                    <div>
-                      <div className="font-medium">{course?.title}</div>
-                      <div className="text-sm text-neutral-500">
-                        {cohort?.name}
-                        {cohort &&
-                          ` · ${formatDate(cohort.start_date)} → ${formatDate(cohort.end_date)}`}
+                <Link key={e.id} href={`/learn/${cohort.id}`}>
+                  <Card className="hover:shadow-md transition">
+                    <CardBody className="flex items-center justify-between gap-4">
+                      <div>
+                        <div className="font-medium">{course?.title}</div>
+                        <div className="text-sm text-neutral-500">
+                          {cohort.name} ·{' '}
+                          {formatDate(cohort.start_date)} →{' '}
+                          {formatDate(cohort.end_date)}
+                        </div>
                       </div>
-                    </div>
-                    <Badge variant="success">{cohort?.status}</Badge>
-                  </CardBody>
-                </Card>
+                      <Badge variant="success">{cohort.status}</Badge>
+                    </CardBody>
+                  </Card>
+                </Link>
               );
             })}
           </div>
