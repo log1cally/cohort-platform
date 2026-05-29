@@ -50,9 +50,9 @@ export default function AccountPage() {
 
         // 2. Fetch public profile
         const { data: profile, error: profileError } = await supabase
-          .from('public_profiles')
+          .from('profiles')
           .select('full_name, avatar_url')
-          .eq('id', user.id) // Assuming public_profiles shares the auth.users UUID
+          .eq('id', user.id) // Assuming profiles shares the auth.users UUID
           .single();
 
         if (profileError && profileError.code !== 'PGRST116') {
@@ -131,7 +131,7 @@ export default function AccountPage() {
       setMessage({ type: '', text: '' });
 
       const { error } = await supabase
-        .from('public_profiles')
+        .from('profiles')
         .upsert({
           id: userId,
           full_name: fullName,
