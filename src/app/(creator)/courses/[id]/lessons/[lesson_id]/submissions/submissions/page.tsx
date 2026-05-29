@@ -9,8 +9,6 @@ import { formatDate } from '@/lib/utils';
 
 export const dynamic = 'force-dynamic';
 
-type FileEntry = { name: string; path: string; size: number };
-
 export default async function LessonSubmissionsPage({
   params,
 }: {
@@ -35,21 +33,35 @@ export default async function LessonSubmissionsPage({
     .eq('tenant_id', org.id)
     .maybeSingle();
 
-  // Owner RLS on submissions reads all tenant rows.
-  const { data: submissions } = await supabase
-    .from('submissions')
-    .select('id, student_id, content_md, files, created_at')
+  // Find the assignment for this lesson (if any). Submissions are keyed by
+  // assignment_id, not lesson_id.
+  const { data: assignment } = await supabase
+    .from('assignments')
+    .select('id, prompt, rubric, allow_files')
     .eq('lesson_id', lesson_id)
-    .order('created_at', { ascending: false });
+    .eq('tenant_id', org.id)
+    .maybeSingle();
 
-  const subs = submissions ?? [];
+  // Pull submissions via the assignment. Owner RLS lets us see all rows in
+  // our tenant. Use submitted_at (the actual column) for ordering.
+  const submissions = assignment
+    ? (
+        await supabase
+          .from('submissions')
+          .select(
+            'id, student_id, content_md, files, status, submitted_at, approved_at',
+          )
+          .eq('assignment_id', assignment.id)
+          .order('submitted_at', { ascending: false })
+      ).data ?? []
+    : [];
 
   // Pull student emails/names via the admin client (auth.users isn't
-  // queryable through the user client). We only display this to the org
-  // owner who already has read access to all tenant submissions.
-  const studentIds = Array.from(new Set(subs.map((s) => s.student_id)));
-  const studentMap = new Map<
-    string,
+  // queryable through the user client). Only the org owner is here so
+  // exposing tenant student profiles is fine.
+  const studentIds = Array.from(new Set(submissions.map((s) => s.student_id)));
+  const studentMap = new Map
+  <string,
     { email: string | null; full_name: string | null }
   >();
   if (studentIds.length > 0) {
@@ -60,18 +72,6 @@ export default async function LessonSubmissionsPage({
       .in('id', studentIds);
     for (const p of profiles ?? []) {
       studentMap.set(p.id, { email: p.email, full_name: p.full_name });
-    }
-  }
-
-  // Build signed URLs for each attached file (private bucket).
-  const signedUrls: Record<string, string> = {};
-  for (const s of subs) {
-    const files = Array.isArray(s.files) ? (s.files as FileEntry[]) : [];
-    for (const f of files) {
-      const { data } = await supabase.storage
-        .from('submission-files')
-        .createSignedUrl(f.path, 60 * 60);
-      if (data?.signedUrl) signedUrls[f.path] = data.signedUrl;
     }
   }
 
@@ -87,7 +87,13 @@ export default async function LessonSubmissionsPage({
         }
       />
 
-      {subs.length === 0 ? (
+      {!assignment ? (
+        <Card>
+          <CardBody className="text-sm text-neutral-500">
+            This lesson has no assignment — nothing to review.
+          </CardBody>
+        </Card>
+      ) : submissions.length === 0 ? (
         <Card>
           <CardBody className="text-sm text-neutral-500">
             No submissions yet.
@@ -95,18 +101,17 @@ export default async function LessonSubmissionsPage({
         </Card>
       ) : (
         <div className="space-y-4">
-          {subs.map((s) => {
+          {submissions.map((s) => {
             const student = studentMap.get(s.student_id);
-            const files = Array.isArray(s.files)
-              ? (s.files as FileEntry[])
-              : [];
             return (
               <Card key={s.id}>
                 <CardBody className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="font-medium">
-                        {student?.full_name || student?.email || s.student_id}
+                        {student?.full_name ||
+                          student?.email ||
+                          s.student_id}
                       </div>
                       {student?.full_name && student?.email && (
                         <div className="text-xs text-neutral-500">
@@ -114,39 +119,28 @@ export default async function LessonSubmissionsPage({
                         </div>
                       )}
                     </div>
-                    <div className="text-xs text-neutral-500">
-                      {formatDate(s.created_at)}
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={s.status} />
+                      <span className="text-xs text-neutral-500">
+                        {formatDate(s.submitted_at)}
+                      </span>
                     </div>
                   </div>
+
                   <div className="whitespace-pre-wrap text-sm border-l-2 border-neutral-200 pl-3">
                     {s.content_md}
                   </div>
-                  {files.length > 0 && (
+
+                  {s.files && (
                     <div className="text-sm">
-                      <div className="font-medium mb-1">Attachments</div>
-                      <ul className="space-y-1">
-                        {files.map((f) => (
-                          <li key={f.path}>
-                            {signedUrls[f.path] ? (
-                              <a
-                                href={signedUrls[f.path]}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="underline hover:text-neutral-900"
-                              >
-                                {f.name}
-                              </a>
-                            ) : (
-                              <span className="text-neutral-500">
-                                {f.name} (link expired)
-                              </span>
-                            )}{' '}
-                            <span className="text-xs text-neutral-500">
-                              ({Math.round(f.size / 1024)} KB)
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
+                      <a
+                        href={s.files}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-neutral-900"
+                      >
+                        View attachment
+                      </a>
                     </div>
                   )}
                 </CardBody>
@@ -156,5 +150,24 @@ export default async function LessonSubmissionsPage({
         </div>
       )}
     </CreatorShell>
+  );
+}
+
+function StatusBadge({ status }: { status: string | null }) {
+  const styles: Record<string, string> = {
+    submitted: 'bg-blue-100 text-blue-800',
+    ai_drafted: 'bg-purple-100 text-purple-800',
+    approved: 'bg-green-100 text-green-800',
+    needs_revision: 'bg-amber-100 text-amber-800',
+  };
+  const label = status ?? 'submitted';
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+        styles[label] ?? 'bg-neutral-200 text-neutral-700'
+      }`}
+    >
+      {label.replace('_', ' ')}
+    </span>
   );
 }

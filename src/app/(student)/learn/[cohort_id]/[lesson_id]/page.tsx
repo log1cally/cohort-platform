@@ -31,20 +31,22 @@ export default async function LessonDetailPage({
     .maybeSingle();
   if (!lesson) notFound();
 
-  // Assignment for this lesson (also RLS-gated by drip).
+  // Look up assignment first.
   const { data: assignment } = await supabase
     .from('assignments')
     .select('id, prompt, rubric, allow_files')
     .eq('lesson_id', lesson_id)
     .maybeSingle();
 
-  // The student's existing submission, if any.
-  const { data: submission } = await supabase
-    .from('submissions')
-    .select('id, content_md, files')
-    .eq('lesson_id', lesson_id)
-    .eq('student_id', user.id)
-    .maybeSingle();
+  // Then any existing submission for that assignment by this student.
+  const { data: submission } = assignment
+    ? await supabase
+        .from('submissions')
+        .select('id, content_md, files')
+        .eq('assignment_id', assignment.id)
+        .eq('student_id', user.id)
+        .maybeSingle()
+    : { data: null };
 
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900">
@@ -111,15 +113,7 @@ export default async function LessonDetailPage({
                 cohortId={cohort_id}
                 allowFiles={Boolean(assignment.allow_files)}
                 initialContent={submission?.content_md ?? ''}
-                initialFiles={
-                  Array.isArray(submission?.files)
-                    ? (submission!.files as {
-                        name: string;
-                        path: string;
-                        size: number;
-                      }[])
-                    : []
-                }
+                initialFiles={submission?.files ?? null}    // ← new
                 alreadySubmitted={Boolean(submission)}
               />
             </CardBody>

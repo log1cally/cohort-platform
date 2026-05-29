@@ -3,14 +3,12 @@
 import { useState, useTransition } from 'react';
 import { submitAssignment } from '@/lib/actions/submissions';
 
-type UploadedFile = { name: string; path: string; size: number };
-
 type Props = {
   lessonId: string;
   cohortId: string;
   allowFiles: boolean;
   initialContent: string;
-  initialFiles: UploadedFile[];
+  initialFiles: string | null;
   alreadySubmitted: boolean;
 };
 
@@ -23,7 +21,8 @@ export function SubmissionForm({
   alreadySubmitted,
 }: Props) {
   const [content, setContent] = useState(initialContent);
-  const [files, setFiles] = useState<UploadedFile[]>(initialFiles);
+  const [files, setFiles] = useState<string | null>(initialFiles);
+  const [fileName, setFileName] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
@@ -32,24 +31,22 @@ export function SubmissionForm({
   async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
     const list = e.target.files;
     if (!list || list.length === 0) return;
+    const file = list[0];
     setUploading(true);
     setError(null);
 
     try {
-      const uploaded: UploadedFile[] = [];
-      for (const file of Array.from(list)) {
-        const fd = new FormData();
-        fd.append('file', file);
-        fd.append('lesson_id', lessonId);
-        const res = await fetch('/api/upload/submission', {
-          method: 'POST',
-          body: fd,
-        });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error ?? 'Upload failed');
-        uploaded.push(json);
-      }
-      setFiles((prev) => [...prev, ...uploaded]);
+      const fd = new FormData();
+      fd.append('file', file);
+      fd.append('lesson_id', lessonId);
+      const res = await fetch('/api/upload/submission', {
+        method: 'POST',
+        body: fd,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error ?? 'Upload failed');
+      setFiles(json.url);             // upload route should return { url }
+      setFileName(file.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
     } finally {
@@ -58,8 +55,9 @@ export function SubmissionForm({
     }
   }
 
-  function removeFile(path: string) {
-    setFiles((prev) => prev.filter((f) => f.path !== path));
+  function removeFile() {
+    setFiles(null);
+    setFileName(null);
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -69,7 +67,7 @@ export function SubmissionForm({
     fd.set('lesson_id', lessonId);
     fd.set('cohort_id', cohortId);
     fd.set('content_md', content);
-    fd.set('files_json', JSON.stringify(files));
+    if (files) fd.set('files', files);
 
     startTransition(async () => {
       try {
@@ -84,10 +82,7 @@ export function SubmissionForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div>
-        <label
-          htmlFor="content_md"
-          className="block text-sm font-medium mb-1"
-        >
+        <label htmlFor="content_md" className="block text-sm font-medium mb-1">
           Your response
         </label>
         <textarea
@@ -109,41 +104,39 @@ export function SubmissionForm({
 
       {allowFiles && (
         <div>
-          <label className="block text-sm font-medium mb-1">Attachments</label>
-          <input
-            type="file"
-            multiple
-            disabled={uploading}
-            onChange={handleFileSelect}
-            className="block text-sm"
-          />
+          <label className="block text-sm font-medium mb-1">Attachment</label>
+          {files ? (
+            <div className="flex items-center justify-between gap-3 rounded-md bg-neutral-50 px-3 py-2 text-sm">
+              <a
+                href={files}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline truncate"
+              >
+                {fileName ?? 'View attachment'}
+              </a>
+              <button
+                type="button"
+                onClick={removeFile}
+                className="text-xs text-red-600 hover:underline"
+              >
+                Remove
+              </button>
+            </div>
+          ) : (
+            <input
+              type="file"
+              disabled={uploading}
+              onChange={handleFileSelect}
+              className="block text-sm"
+            />
+          )}
           {uploading && (
             <p className="mt-1 text-xs text-neutral-500">Uploading…</p>
           )}
-          {files.length > 0 && (
-            <ul className="mt-2 space-y-1 text-sm">
-              {files.map((f) => (
-                <li
-                  key={f.path}
-                  className="flex items-center justify-between gap-3 rounded-md bg-neutral-50 px-3 py-2"
-                >
-                  <span className="truncate">
-                    {f.name}{' '}
-                    <span className="text-xs text-neutral-500">
-                      ({Math.round(f.size / 1024)} KB)
-                    </span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeFile(f.path)}
-                    className="text-xs text-red-600 hover:underline"
-                  >
-                    Remove
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <p className="mt-1 text-xs text-neutral-500">
+            One file, up to 10MB.
+          </p>
         </div>
       )}
 
@@ -153,11 +146,7 @@ export function SubmissionForm({
           disabled={pending || uploading}
           className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:opacity-50"
         >
-          {pending
-            ? 'Saving…'
-            : alreadySubmitted
-              ? 'Update submission'
-              : 'Submit'}
+          {pending ? 'Saving…' : alreadySubmitted ? 'Update submission' : 'Submit'}
         </button>
         {savedAt && (
           <span className="text-xs text-green-700">Saved at {savedAt}</span>
