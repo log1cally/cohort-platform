@@ -84,9 +84,9 @@ export default async function CohortLessonsPage({
     (today.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
   );
 
-  const rows = (lessons ?? []).slice().sort((a, b) => {
-    if (a.drip_day !== b.drip_day) return a.drip_day - b.drip_day;
-    return a.order_index - b.order_index;
+  const rows = ((lessons ?? []) as LessonRow[]).slice().sort((a, b) => {
+  if (a.drip_day !== b.drip_day) return a.drip_day - b.drip_day;
+  return a.order_index - b.order_index;
   });
 
   return (
