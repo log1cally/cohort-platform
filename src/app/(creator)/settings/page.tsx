@@ -4,7 +4,6 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { openStripeDashboard } from '@/lib/actions/org';
 
 export default function CreatorSettingsPage() {
   const router = useRouter();
@@ -256,14 +255,14 @@ export default function CreatorSettingsPage() {
             )}
           </div>
           {stripeOnboarded ? (
-          <form action={openStripeDashboard}>
-            <button
-              type="submit"
-              className="w-full sm:w-auto font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-all text-center bg-neutral-900 text-white hover:bg-neutral-800"
-            >
-              Manage on Stripe
-            </button>
-          </form>
+          <a
+            href="https://dashboard.stripe.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center justify-center w-full sm:w-auto font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-all bg-neutral-900 text-white hover:bg-neutral-800 no-underline"
+          >
+            Manage on Stripe
+          </a>
         ) : (
           <button
             type="button"

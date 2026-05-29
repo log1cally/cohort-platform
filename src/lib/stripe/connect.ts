@@ -118,13 +118,3 @@ export async function createCohortCheckoutSession(params: {
 
   return session;
 }
-/**
- * Generate a single-use Express/Standard Dashboard login URL for a
- * connected account. The creator follows this to access Stripe's hosted
- * dashboard for their account (payouts, transactions, settings).
- * URL is valid for a few minutes and one use only.
- */
-export async function createDashboardLoginLink(accountId: string) {
-  const link = await stripe.accounts.createLoginLink(accountId);
-  return link.url;
-}

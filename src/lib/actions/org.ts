@@ -77,13 +77,17 @@ export async function refreshStripeStatusAction(): Promise<void> {
 }
 
 /**
- * Take the creator to their Stripe-hosted dashboard for the connected
- * account. Requires `stripe_onboarded = true` — otherwise the dashboard
- * doesn't exist yet and Stripe would error.
+ * Send a Standard-account creator to the live Stripe Dashboard for their
+ * connected account. Unlike Express, Standard accounts have full Stripe.com
+ * access — they sign in with their own Stripe credentials.
+ *
+ * We can't deep-link to a specific page on dashboard.stripe.com for a
+ * connected account from the platform side (Stripe doesn't expose a magic
+ * link for Standard); the creator authenticates themselves at the Stripe
+ * end. This action just routes them to the dashboard root.
  */
 export async function openStripeDashboard(): Promise<void> {
   const { org } = await requireCreator();
-
   if (!org.stripe_account) {
     throw new Error('No Stripe account yet — set up payments first.');
   }
@@ -91,6 +95,8 @@ export async function openStripeDashboard(): Promise<void> {
     throw new Error('Finish Stripe onboarding before opening the dashboard.');
   }
 
-  const url = await createDashboardLoginLink(org.stripe_account);
-  redirect(url);
+  // Standard accounts: direct them to dashboard.stripe.com. The creator
+  // signs in with their own Stripe account credentials and lands on their
+  // own dashboard.
+  redirect('https://dashboard.stripe.com/');
 }
