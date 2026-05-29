@@ -75,53 +75,35 @@ export default function AccountPage() {
 
   // Handle Avatar File Upload
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    try {
-      setUploading(true);
-      setMessage({ type: '', text: '' });
+  try {
+    setUploading(true);
+    setMessage({ type: '', text: '' });
 
-      if (!event.target.files || event.target.files.length === 0) {
-        return;
-      }
-      const file = event.target.files[0];
+    if (!event.target.files || event.target.files.length === 0) return;
+    const file = event.target.files[0];
 
-      // Client-side validation mirroring your API requirements
-      if (file.size > MAX_BYTES) {
-        setMessage({ type: 'error', text: 'File too large (max 5MB)' });
-        return;
-      }
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        setMessage({ type: 'error', text: 'Unsupported file type' });
-        return;
-      }
+    // Pack file into FormData
+    const fd = new FormData();
+    fd.append('file', file);
 
-      // Generate secure path key
-      const rawExt = file.name.split('.').pop()?.toLowerCase() || 'bin';
-      const safeExt = rawExt.replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
-      
-      // Paths follow orgId context if available, falling back to userId for safety
-      const prefix = orgId ? `${orgId}` : `${userId}`;
-      const key = `${prefix}/${crypto.randomUUID()}.${safeExt}`;
+    // Hit the shared API endpoint
+    const res = await fetch('/api/upload/avatar', {
+      method: 'POST',
+      body: fd,
+    });
+    
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Upload failed');
 
-      // Upload directly using client-side Supabase client
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(key, file, { contentType: file.type, upsert: false });
-
-      if (uploadError) throw uploadError;
-
-      // Get public URL
-      const { data: pub } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(key);
-
-      setAvatarUrl(pub.publicUrl);
-      setMessage({ type: 'success', text: 'Avatar uploaded! Save profile to commit changes.' });
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Upload failed.' });
-    } finally {
-      setUploading(false);
-    }
-  };
+    // Update local state with the returned public URL
+    setAvatarUrl(json.publicUrl);
+    setMessage({ type: 'success', text: 'New avatar uploaded! Save changes below to preserve it.' });
+  } catch (error: any) {
+    setMessage({ type: 'error', text: error.message || 'Avatar upload failed.' });
+  } finally {
+    setUploading(false);
+  }
+};
 
   // Update profile text fields
   const handleUpdateProfile = async (e: React.FormEvent) => {

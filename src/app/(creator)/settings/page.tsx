@@ -96,44 +96,35 @@ export default function CreatorSettingsPage() {
 
   // 2. Add New Avatar File to Storage (Stays an insert/upload operation)
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
-    try {
-      setUploading(true);
-      setMessage({ type: '', text: '' });
+  try {
+    setUploading(true);
+    setMessage({ type: '', text: '' });
 
-      if (!event.target.files || event.target.files.length === 0) return;
-      const file = event.target.files[0];
+    if (!event.target.files || event.target.files.length === 0) return;
+    const file = event.target.files[0];
 
-      if (file.size > MAX_BYTES) {
-        setMessage({ type: 'error', text: 'File too large (max 5MB)' });
-        return;
-      }
-      if (!ALLOWED_TYPES.includes(file.type)) {
-        setMessage({ type: 'error', text: 'Unsupported file type' });
-        return;
-      }
+    // Pack file into FormData
+    const fd = new FormData();
+    fd.append('file', file);
 
-      const rawExt = file.name.split('.').pop()?.toLowerCase() || 'bin';
-      const safeExt = rawExt.replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
-      
-      const prefix = orgId ? `${orgId}` : `${userId}`;
-      const key = `${prefix}/${crypto.randomUUID()}.${safeExt}`;
+    // Hit the shared API endpoint
+    const res = await fetch('/api/upload/avatar', {
+      method: 'POST',
+      body: fd,
+    });
+    
+    const json = await res.json();
+    if (!res.ok) throw new Error(json.error || 'Upload failed');
 
-      // This safely inserts a brand new file object into your storage bucket
-      const { error: uploadError } = await supabase.storage
-        .from('avatars')
-        .upload(key, file, { contentType: file.type, upsert: false });
-
-      if (uploadError) throw uploadError;
-
-      const { data: pub } = supabase.storage.from('avatars').getPublicUrl(key);
-      setAvatarUrl(pub.publicUrl);
-      setMessage({ type: 'success', text: 'New avatar uploaded! Save changes below to preserve it.' });
-    } catch (error: any) {
-      setMessage({ type: 'error', text: error.message || 'Avatar upload failed.' });
-    } finally {
-      setUploading(false);
-    }
-  };
+    // Update local state with the returned public URL
+    setAvatarUrl(json.publicUrl);
+    setMessage({ type: 'success', text: 'New avatar uploaded! Save changes below to preserve it.' });
+  } catch (error: any) {
+    setMessage({ type: 'error', text: error.message || 'Avatar upload failed.' });
+  } finally {
+    setUploading(false);
+  }
+};
 
   // 3. Save Settings via UPDATE Only
   const handleSaveSettings = async (e: React.FormEvent) => {
