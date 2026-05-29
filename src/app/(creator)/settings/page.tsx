@@ -94,7 +94,7 @@ export default function CreatorSettingsPage() {
     setOrgSlug(generatedSlug);
   };
 
-  // 2. Upload Avatar File
+  // 2. Add New Avatar File to Storage (Stays an insert/upload operation)
   const handleAvatarUpload = async (event: ChangeEvent<HTMLInputElement>) => {
     try {
       setUploading(true);
@@ -118,6 +118,7 @@ export default function CreatorSettingsPage() {
       const prefix = orgId ? `${orgId}` : `${userId}`;
       const key = `${prefix}/${crypto.randomUUID()}.${safeExt}`;
 
+      // This safely inserts a brand new file object into your storage bucket
       const { error: uploadError } = await supabase.storage
         .from('avatars')
         .upload(key, file, { contentType: file.type, upsert: false });
@@ -134,37 +135,36 @@ export default function CreatorSettingsPage() {
     }
   };
 
-  // 3. Save Profile & Business Updates
+  // 3. Save Settings via UPDATE Only
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
       setUpdating(true);
       setMessage({ type: '', text: '' });
 
-      // Update Personal Profile
-      const profilePromise = supabase.from('profiles').upsert({
-        id: userId,
-        full_name: fullName,
-        avatar_url: avatarUrl,
-      });
+      // Guaranteed UPDATE only for Personal Profile
+      const profilePromise = supabase
+        .from('profiles')
+        .update({
+          full_name: fullName,
+          avatar_url: avatarUrl,
+        })
+        .eq('id', userId);
 
-      // Update or Insert Organization settings
-      const orgData: any = {
-        name: orgName,
-        slug: orgSlug,
-        owner_user_id: userId,
-        updated_at: new Date().toISOString(),
-      };
-      if (orgId) orgData.id = orgId; // Upsert condition requires ID if existing
-
-      const orgPromise = supabase.from('organisations').upsert(orgData).select('id').single();
+      // Guaranteed UPDATE only for Organization
+      const orgPromise = supabase
+        .from('organisations')
+        .update({
+          name: orgName,
+          slug: orgSlug,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', orgId);
 
       const [profileResult, orgResult] = await Promise.all([profilePromise, orgPromise]);
 
       if (profileResult.error) throw profileResult.error;
       if (orgResult.error) throw orgResult.error;
-
-      if (orgResult.data) setOrgId(orgResult.data.id);
 
       setMessage({ type: 'success', text: 'All business settings updated successfully!' });
     } catch (error: any) {
@@ -178,7 +178,6 @@ export default function CreatorSettingsPage() {
   const handleStripeConnect = async () => {
     try {
       setMessage({ type: '', text: '' });
-      // Call your backend API route (e.g., /api/stripe/connect) to initialize onboarding
       const response = await fetch('/api/stripe/connect', { 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -187,7 +186,7 @@ export default function CreatorSettingsPage() {
       const data = await response.json();
       
       if (data.url) {
-        router.push(data.url); // Forward user to Stripe secure onboarding page
+        router.push(data.url);
       } else {
         throw new Error(data.error || 'Failed to initiate Stripe connection.');
       }
@@ -360,7 +359,7 @@ export default function CreatorSettingsPage() {
         </div>
         {!orgId && (
           <p className="text-xs text-red-500 mt-2">
-            * Please name and save your organization above before enabling Stripe Connect.
+            * Please name and save your organization profile before enabling Stripe Connect.
           </p>
         )}
       </div>
