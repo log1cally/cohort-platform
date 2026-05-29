@@ -29,7 +29,7 @@ export async function createOnboardingLink(params: {
   returnUrl: string;
   refreshUrl: string;
 }) {
-  const link = await stripe.accountLinks.create({
+  const link = await stripe.accountLinks.create({ //more params required?
     account: params.accountId,
     type: 'account_onboarding',
     return_url: params.returnUrl,
