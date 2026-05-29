@@ -1,6 +1,8 @@
 /* 1. Import Tailwind CSS v4 */
 @import "tailwindcss";
 
+@variant dark (&:where(.dark, .dark *));
+
 /* 2. Base resets and variables */
 :root {
   --background: #ffffff;
