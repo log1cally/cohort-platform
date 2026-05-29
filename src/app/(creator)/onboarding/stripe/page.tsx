@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardBody, Badge } from '@/components/ui/card';
 import {
   startStripeOnboarding,
-  refreshStripeStatusAction,
   refreshStripeStatus,
+  refreshStripeStatusAction,
 } from '@/lib/actions/org';
 
 export const dynamic = 'force-dynamic';
@@ -16,14 +16,28 @@ export default async function StripeOnboardingPage({
 }: {
   searchParams: Promise<{ status?: string }>;
 }) {
-  const { org } = await requireCreator();
+  const ctx = await requireCreator();
   const { status } = await searchParams;
 
-  // On return from Stripe, refresh status before rendering.
-  if (status === 'return' && org.stripe_account) {
-    await refreshStripeStatus();
+  // Coming back from Stripe: re-check status against Stripe, persist it, and
+  // if onboarding is complete, jump to the dashboard before rendering the
+  // "in progress" UI.
+  if (status === 'return' && ctx.org.stripe_account) {
+    const result = await refreshStripeStatus();
+    if (
+      'chargesEnabled' in result &&
+      result.detailsSubmitted &&
+      result.chargesEnabled
+    ) {
+      redirect('/dashboard');
+    }
   }
-  if (org.stripe_onboarded) redirect('/dashboard');
+
+  // Cached value from requireCreator — covers the "already onboarded, no
+  // ?status param" case (e.g. returning to this URL later).
+  if (ctx.org.stripe_onboarded) redirect('/dashboard');
+
+  const { org } = ctx;
 
   return (
     <CreatorShell orgName={org.name}>
@@ -43,7 +57,10 @@ export default async function StripeOnboardingPage({
             </div>
 
             <ul className="text-sm space-y-2">
-              <Row label="Stripe account created" ok={Boolean(org.stripe_account)} />
+              <Row
+                label="Stripe account created"
+                ok={Boolean(org.stripe_account)}
+              />
               <Row label="Onboarding complete" ok={org.stripe_onboarded} />
             </ul>
 
@@ -88,7 +105,9 @@ function Row({ label, ok }: { label: string; ok: boolean }) {
   return (
     <li className="flex items-center justify-between">
       <span className="text-neutral-700">{label}</span>
-      <span className={ok ? 'text-green-600 font-medium' : 'text-neutral-400'}>
+      <span
+        className={ok ? 'text-green-600 font-medium' : 'text-neutral-400'}
+      >
         {ok ? '✓' : '—'}
       </span>
     </li>

@@ -61,8 +61,6 @@ export async function refreshStripeStatus() {
     .eq('id', org.id);
   if (error) return { error: error.message };
 
-  revalidatePath('/onboarding/stripe');
-  revalidatePath('/dashboard');
   return {
     ok: true,
     chargesEnabled: status.chargesEnabled,
@@ -73,4 +71,6 @@ export async function refreshStripeStatus() {
 
 export async function refreshStripeStatusAction(): Promise<void> {
   await refreshStripeStatus();
+  revalidatePath('/onboarding/stripe');
+  revalidatePath('/dashboard');
 }
