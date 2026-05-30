@@ -11,13 +11,37 @@ const SubmitSchema = z.object({
   files: z.string().url().nullable().optional(),
 });
 
+function triggerAiDraft(submissionId: string) {
+  const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, '') ?? '';
+  const secret = process.env.AI_FEEDBACK_SECRET;
+  if (!base || !secret) {
+    // Misconfigured — log and skip silently. The instructor can manually
+    // draft via the review page.
+    console.warn('[ai-draft] NEXT_PUBLIC_APP_URL or AI_FEEDBACK_SECRET not set; skipping');
+    return;
+  }
+
+  // Fire-and-forget. We don't await because the AI call takes 5-15s and
+  // the student is waiting for their submit to return.
+  void fetch(`${base}/api/ai/feedback`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'x-internal-secret': secret,
+    },
+    body: JSON.stringify({ submission_id: submissionId }),
+  }).catch((err) => {
+    console.error('[ai-draft] fire-and-forget failed:', err);
+  });
+}
+
 /**
  * Create or update the current student's submission for the assignment
  * belonging to a given lesson, in a given cohort.
  *
  * Resolution chain:
- *   lesson_id → assignment (one per lesson) → submission keyed by
- *   (assignment_id, student_id).
+ * lesson_id → assignment (one per lesson) → submission keyed by
+ * (assignment_id, student_id).
  *
  * IMPORTANT: `submissions` has no `lesson_id` column — only `assignment_id`.
  * The `lesson_id` here is only used to look up which assignment to write to.
@@ -75,17 +99,23 @@ export async function submitAssignment(formData: FormData): Promise<void> {
       .eq('id', existing.id)
       .eq('student_id', user.id);
     if (error) throw new Error(error.message);
+    triggerAiDraft(existing.id);
   } else {
-    const { error } = await supabase.from('submissions').insert({
-      tenant_id: assignment.tenant_id,
-      cohort_id: parsed.data.cohort_id,
-      assignment_id: assignment.id,
-      student_id: user.id,
-      content_md: parsed.data.content_md,
-      files: parsed.data.files,
-      // status defaults to 'submitted', submitted_at defaults to now()
-    });
+    const { data: inserted, error } = await supabase
+      .from('submissions')
+      .insert({
+        tenant_id: assignment.tenant_id,
+        cohort_id: parsed.data.cohort_id,
+        assignment_id: assignment.id,
+        student_id: user.id,
+        content_md: parsed.data.content_md,
+        files: parsed.data.files,
+        // status defaults to 'submitted', submitted_at defaults to now()
+      })
+      .select('id')
+      .single();
     if (error) throw new Error(error.message);
+    triggerAiDraft(inserted.id);
   }
 
   revalidatePath(

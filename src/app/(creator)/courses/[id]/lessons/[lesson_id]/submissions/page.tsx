@@ -104,47 +104,53 @@ export default async function LessonSubmissionsPage({
           {submissions.map((s) => {
             const student = studentMap.get(s.student_id);
             return (
-              <Card key={s.id}>
-                <CardBody className="space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <div className="font-medium">
-                        {student?.full_name ||
-                          student?.email ||
-                          s.student_id}
-                      </div>
-                      {student?.full_name && student?.email && (
-                        <div className="text-xs text-neutral-500">
-                          {student.email}
+              <Link
+                key={s.id}
+                href={`/courses/${courseId}/lessons/${lesson_id}/submissions/${s.id}`}
+                className="block"
+              >
+                <Card className="hover:shadow-md transition">
+                  <CardBody className="space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div>
+                        <div className="font-medium">
+                          {student?.full_name ||
+                            student?.email ||
+                            s.student_id}
                         </div>
-                      )}
+                        {student?.full_name && student?.email && (
+                          <div className="text-xs text-neutral-500">
+                            {student.email}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <StatusBadge status={s.status} />
+                        <span className="text-xs text-neutral-500">
+                          {formatDate(s.submitted_at)}
+                        </span>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <StatusBadge status={s.status} />
-                      <span className="text-xs text-neutral-500">
-                        {formatDate(s.submitted_at)}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="whitespace-pre-wrap text-sm border-l-2 border-neutral-200 pl-3">
-                    {s.content_md}
-                  </div>
-
-                  {s.files && (
-                    <div className="text-sm">
-                      <a
-                        href={s.files}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="underline hover:text-neutral-900"
-                      >
-                        View attachment
-                      </a>
+                    <div className="whitespace-pre-wrap text-sm border-l-2 border-neutral-200 pl-3">
+                      {s.content_md}
                     </div>
-                  )}
-                </CardBody>
-              </Card>
+
+                    {s.files && (
+                      <div className="text-sm">
+                        <a
+                          href={s.files}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline hover:text-neutral-900"
+                        >
+                          View attachment
+                        </a>
+                      </div>
+                    )}
+                  </CardBody>
+                </Card>
+              </Link>
             );
           })}
         </div>

@@ -1,0 +1,220 @@
+'use client';
+
+import { useState, useTransition } from 'react';
+import {
+  saveDraft,
+  approveSubmission,
+  requestRevision,
+} from '@/lib/actions/feedback';
+import { redraftAiFeedback } from '@/lib/actions/ai-draft';
+
+type Props = {
+  submissionId: string;
+  status: string | null;
+  aiFeedback: string | null;
+  initialInstructorFeedback: string;
+  approvedAt: string | null;
+};
+
+export function SubmissionReview({
+  submissionId,
+  status,
+  aiFeedback,
+  initialInstructorFeedback,
+  approvedAt,
+}: Props) {
+  const [feedback, setFeedback] = useState(initialInstructorFeedback);
+  const [message, setMessage] = useState<
+    { type: 'success' | 'error'; text: string } | null
+  >(null);
+  const [pending, startTransition] = useTransition();
+  const [aiPending, startAiTransition] = useTransition();
+  const isApproved = status === 'approved';
+
+  function withFormData(action: (fd: FormData) => Promise<void>) {
+    return (e: React.FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      setMessage(null);
+      const fd = new FormData();
+      fd.set('submission_id', submissionId);
+      fd.set('instructor_feedback', feedback);
+      startTransition(async () => {
+        try {
+          await action(fd);
+          setMessage({ type: 'success', text: 'Saved.' });
+        } catch (err) {
+          setMessage({
+            type: 'error',
+            text: err instanceof Error ? err.message : 'Action failed',
+          });
+        }
+      });
+    };
+  }
+
+  function handleRedraft(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMessage(null);
+    const fd = new FormData();
+    fd.set('submission_id', submissionId);
+    startAiTransition(async () => {
+      try {
+        await redraftAiFeedback(fd);
+        setMessage({ type: 'success', text: 'AI draft refreshed.' });
+      } catch (err) {
+        setMessage({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'AI draft failed',
+        });
+      }
+    });
+  }
+
+  function copyAiToFeedback() {
+    if (aiFeedback) setFeedback(aiFeedback);
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-lg border border-neutral-200 bg-white p-4">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-medium">AI draft</h2>
+          <div className="flex gap-2">
+            <form onSubmit={handleRedraft}>
+              <button
+                type="submit"
+                disabled={aiPending}
+                className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50 disabled:opacity-50"
+              >
+                {aiPending
+                  ? 'Drafting…'
+                  : aiFeedback
+                    ? 'Re-draft'
+                    : 'Generate draft'}
+              </button>
+            </form>
+            {aiFeedback && (
+              <button
+                type="button"
+                onClick={copyAiToFeedback}
+                className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50"
+              >
+                Copy to feedback
+              </button>
+            )}
+          </div>
+        </div>
+        {aiFeedback ? (
+          <div className="whitespace-pre-wrap text-sm text-neutral-700 border-l-2 border-purple-300 pl-3">
+            {aiFeedback}
+          </div>
+        ) : (
+          <p className="text-sm text-neutral-500">
+            No AI draft yet.{' '}
+            {aiPending
+              ? 'Drafting…'
+              : 'Click Generate draft to create one with Claude.'}
+          </p>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-neutral-200 bg-white p-4 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-medium">Instructor feedback</h2>
+          <StatusBadge status={status} />
+        </div>
+
+        <textarea
+          rows={12}
+          value={feedback}
+          onChange={(e) => setFeedback(e.target.value)}
+          maxLength={20_000}
+          disabled={isApproved}
+          placeholder="What the student will see. Edit the AI draft or write from scratch."
+          className="w-full rounded-md border border-neutral-300 px-3 py-2 text-base sm:text-sm font-mono disabled:bg-neutral-50 disabled:text-neutral-500"
+        />
+        <p className="text-xs text-neutral-500">
+          The student receives this text by email when you approve.
+        </p>
+
+        {isApproved && approvedAt && (
+          <p className="text-xs text-green-700">
+            Approved {new Date(approvedAt).toLocaleString()}
+          </p>
+        )}
+
+        {message && (
+          <div
+            className={`text-sm ${
+              message.type === 'success'
+                ? 'text-green-700'
+                : 'text-red-600'
+            }`}
+          >
+            {message.text}
+          </div>
+        )}
+
+        {!isApproved && (
+          <div className="flex flex-col sm:flex-row gap-2">
+            <form
+              onSubmit={withFormData(saveDraft)}
+              className="flex-1"
+            >
+              <button
+                type="submit"
+                disabled={pending}
+                className="w-full rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50"
+              >
+                Save draft
+              </button>
+            </form>
+            <form
+              onSubmit={withFormData(requestRevision)}
+              className="flex-1"
+            >
+              <button
+                type="submit"
+                disabled={pending || feedback.trim().length === 0}
+                className="w-full rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+              >
+                Request revision
+              </button>
+            </form>
+            <form
+              onSubmit={withFormData(approveSubmission)}
+              className="flex-1"
+            >
+              <button
+                type="submit"
+                disabled={pending || feedback.trim().length === 0}
+                className="w-full rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
+              >
+                Approve &amp; email
+              </button>
+            </form>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StatusBadge({ status }: { status: string | null }) {
+  const styles: Record<string, string> = {
+    submitted: 'bg-blue-100 text-blue-800',
+    ai_drafted: 'bg-purple-100 text-purple-800',
+    approved: 'bg-green-100 text-green-800',
+    needs_revision: 'bg-amber-100 text-amber-800',
+  };
+  const label = status ?? 'submitted';
+  return (
+    <span
+      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+        styles[label] ?? 'bg-neutral-200 text-neutral-700'
+      }`}
+    >
+      {label.replace('_', ' ')}
+    </span>
+  );
+}
