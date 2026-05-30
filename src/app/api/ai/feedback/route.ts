@@ -2,7 +2,6 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import {
-  anthropic,
   ANTHROPIC_MODEL,
   MAX_OUTPUT_TOKENS,
 } from '@/lib/anthropic/client';
@@ -141,7 +140,10 @@ export async function POST(req: NextRequest) {
   // Call Claude.
   let draftText = '';
   try {
-    const response = await anthropic.messages.create({
+    const client = new Anthropic({
+      apiKey: process.env.ANTHROPIC_API_KEY ?? 'missing',
+    });
+    const response = await client.messages.create({
       model: ANTHROPIC_MODEL,
       max_tokens: MAX_OUTPUT_TOKENS,
       system: systemPrompt,

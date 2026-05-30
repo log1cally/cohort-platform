@@ -6,15 +6,11 @@ if (!process.env.ANTHROPIC_API_KEY) {
   console.warn('[anthropic] ANTHROPIC_API_KEY not set — calls will fail');
 }
 
-export const anthropic = new Anthropic({
-  apiKey: process.env.ANTHROPIC_API_KEY ?? 'missing',
-});
-
 /**
  * Default model. Override per-environment with ANTHROPIC_MODEL if you want
  * to test newer/older snapshots without redeploying code.
  */
-export const ANTHROPIC_MODEL = 'claude-sonnet-4-6-latest';
+export const ANTHROPIC_MODEL = "claude-sonnet-4-6";
 
 /**
  * Max output tokens for the feedback draft. Long enough for thoughtful
