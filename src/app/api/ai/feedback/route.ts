@@ -148,7 +148,7 @@ export async function POST(req: NextRequest) {
     });
     // response.content is an array of content blocks. Pull text blocks.
     draftText = response.content
-      .filter((b): b is { type: 'text'; text: string } => b.type === 'text')
+      .filter((b): b is { type: 'text'; text: string; citations: any[] } => b.type === 'text')
       .map((b) => b.text)
       .join('\n')
       .trim();

@@ -456,8 +456,8 @@ export type Database = {
           approved_at: string | null
           assignment_id: string
           cohort_id: string
-          content_text: string | null
-          file_url: string | null
+          content_md: string | null
+          files: string | null
           id: string
           instructor_feedback: string | null
           status: string
@@ -470,8 +470,8 @@ export type Database = {
           approved_at?: string | null
           assignment_id: string
           cohort_id: string
-          content_text?: string | null
-          file_url?: string | null
+          content_md?: string | null
+          files?: string | null
           id?: string
           instructor_feedback?: string | null
           status?: string
@@ -484,8 +484,8 @@ export type Database = {
           approved_at?: string | null
           assignment_id?: string
           cohort_id?: string
-          content_text?: string | null
-          file_url?: string | null
+          content_md?: string | null
+          files?: string | null
           id?: string
           instructor_feedback?: string | null
           status?: string
@@ -522,8 +522,20 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      is_course_published: { Args: { p_course_id: string }; Returns: boolean }
       is_enrolled_in_cohort: { Args: { p_cohort_id: string }; Returns: boolean }
+      is_lesson_unlocked: { Args: { p_lesson_id: string }; Returns: boolean }
       is_org_owner: { Args: { org_id: string }; Returns: boolean }
+      list_cohort_lessons: {
+        Args: { p_cohort_id: string }
+        Returns: {
+          drip_day: number
+          id: string
+          order_index: number
+          title: string
+        }[]
+      }
+      org_has_public_offering: { Args: { p_org_id: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
