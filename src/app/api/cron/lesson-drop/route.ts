@@ -20,9 +20,6 @@ export const dynamic = 'force-dynamic';
  *   drip_day = (current_date - cohort.start_date). For each such lesson,
  *   email every enrolled student.
  *
- * Idempotency: we record each successful send in activity_events
- * (kind='lesson_drop_email') keyed by (cohort_id, lesson_id, student_id, day).
- * Re-runs of the cron on the same day skip already-sent rows.
  */
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -98,31 +95,10 @@ export async function GET(req: NextRequest) {
       (profiles ?? []).map((p) => [p.id, p] as const),
     );
 
-    const dayKey = today.toISOString().slice(0, 10); // YYYY-MM-DD
-
     for (const lesson of lessons) {
       for (const enrolment of enrolments) {
         const profile = profileMap.get(enrolment.student_id);
         if (!profile?.email) {
-          skipped++;
-          continue;
-        }
-
-        // Idempotency check.
-        const eventKey = {
-          cohort_id: cohort.id,
-          lesson_id: lesson.id,
-          student_id: enrolment.student_id,
-          day: dayKey,
-        };
-        const { data: existing } = await admin
-          .from('activity_events')
-          .select('id')
-          .eq('tenant_id', cohort.tenant_id)
-          .eq('kind', 'lesson_drop_email')
-          .contains('payload', eventKey)
-          .maybeSingle();
-        if (existing) {
           skipped++;
           continue;
         }
@@ -148,12 +124,7 @@ export async function GET(req: NextRequest) {
             `,
           });
 
-          await admin.from('activity_events').insert({
-            tenant_id: cohort.tenant_id,
-            actor_user_id: enrolment.student_id,
-            kind: 'lesson_drop_email',
-            payload: eventKey,
-          });
+          
           sent++;
         } catch (err) {
           errors.push(
