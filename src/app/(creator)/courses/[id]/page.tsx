@@ -178,9 +178,9 @@ export default async function CourseEditPage({
                   {cohortList.map((c) => (
                     <li
                       key={c.id}
-                      className="px-6 py-4 flex items-center justify-between hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors duration-150"
+                      className="px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors duration-150"
                     >
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0">
                         <div className="font-semibold text-slate-900 dark:text-white">{c.name}</div>
                         <div className="text-xs text-slate-400 dark:text-slate-500">
                           {formatDate(c.start_date)} → {formatDate(c.end_date)} ·{' '}
@@ -189,21 +189,30 @@ export default async function CourseEditPage({
                           </span>
                         </div>
                       </div>
-                      
-                      {/* Contextual Status Badges */}
-                      {c.status === 'open' ? (
-                        <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/10 dark:bg-emerald-500/10 dark:text-emerald-400">
-                          {c.status}
-                        </span>
-                      ) : c.status === 'draft' ? (
-                        <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10 dark:bg-slate-800 dark:text-slate-400">
-                          {c.status}
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/10 dark:bg-blue-500/10 dark:text-blue-400">
-                          {c.status}
-                        </span>
-                      )}
+
+                      <div className="flex items-center gap-3 flex-shrink-0">
+                        <Link
+                          href={`/courses/${course.id}/cohorts/${c.id}/sessions`}
+                          className="text-xs font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 underline decoration-blue-500/30 underline-offset-4 transition-colors"
+                        >
+                          Live sessions →
+                        </Link>
+
+                        {/* Contextual Status Badges */}
+                        {c.status === 'open' ? (
+                          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-600/10 dark:bg-emerald-500/10 dark:text-emerald-400">
+                            {c.status}
+                          </span>
+                        ) : c.status === 'draft' ? (
+                          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-600 ring-1 ring-inset ring-slate-500/10 dark:bg-slate-800 dark:text-slate-400">
+                            {c.status}
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700 ring-1 ring-inset ring-blue-600/10 dark:bg-blue-500/10 dark:text-blue-400">
+                            {c.status}
+                          </span>
+                        )}
+                      </div>
                     </li>
                   ))}
                 </ul>
