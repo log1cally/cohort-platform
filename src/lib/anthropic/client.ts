@@ -14,11 +14,10 @@ export const anthropic = new Anthropic({
  * Default model. Override per-environment with ANTHROPIC_MODEL if you want
  * to test newer/older snapshots without redeploying code.
  */
-export const ANTHROPIC_MODEL =
-  process.env.ANTHROPIC_MODEL ?? 'claude-sonnet-4-6';
+export const ANTHROPIC_MODEL = 'claude-sonnet-4-6-latest';
 
 /**
  * Max output tokens for the feedback draft. Long enough for thoughtful
  * commentary, short enough not to ramble.
  */
-export const MAX_OUTPUT_TOKENS = 1500;
+export const MAX_OUTPUT_TOKENS = 2000;

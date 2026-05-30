@@ -146,6 +146,12 @@ export async function POST(req: NextRequest) {
       max_tokens: MAX_OUTPUT_TOKENS,
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
+      thinking: {
+        type: 'adaptive'
+      },
+      output_config: {
+        effort: 'high'
+      }
     });
     
     // response.content is an array of content blocks. Pull text blocks.
