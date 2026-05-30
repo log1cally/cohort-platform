@@ -13,7 +13,6 @@ export type FeedbackPromptInput = {
   assignmentPrompt: string;
   rubric: string | null;
   studentResponse: string;
-  fileUrl: string | null;
   courseTitle: string;
   lessonTitle: string;
 };
@@ -55,12 +54,10 @@ export function buildUserPrompt(input: FeedbackPromptInput): string {
   parts.push('## Student submission');
   parts.push(input.studentResponse);
 
-  if (input.fileUrl) {
-    parts.push('');
-    parts.push(
-      `(The student also attached a file: ${input.fileUrl} — you cannot open it directly, so base your feedback primarily on the text above. You may note "I'd want to review the attached file as well" if relevant.)`,
-    );
-  }
+  parts.push('');
+  parts.push(
+    `(The student also attached a file — you cannot open it directly. You may note "I'd want to review the attached file as well" if relevant.)`,
+  );
 
   parts.push('');
   parts.push(

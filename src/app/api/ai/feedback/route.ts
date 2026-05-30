@@ -134,7 +134,6 @@ export async function POST(req: NextRequest) {
     assignmentPrompt: assignment.prompt ?? '',
     rubric: assignment.rubric,
     studentResponse: submission.content_md ?? '',
-    fileUrl: submission.files,
     courseTitle: course?.title ?? '(course)',
     lessonTitle: lesson?.title ?? '(lesson)',
   });
