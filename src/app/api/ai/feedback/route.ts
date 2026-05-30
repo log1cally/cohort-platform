@@ -146,6 +146,7 @@ export async function POST(req: NextRequest) {
       system: systemPrompt,
       messages: [{ role: 'user', content: userPrompt }],
     });
+    
     // response.content is an array of content blocks. Pull text blocks.
     draftText = response.content
       .filter((b): b is { type: 'text'; text: string; citations: any[] } => b.type === 'text')
@@ -159,6 +160,9 @@ export async function POST(req: NextRequest) {
       );
     }
   } catch (err) {
+    // ADD THIS LINE so you can read the true message in your Vercel console!
+    console.error("[ANTHROPIC CRASH REASON]:", err);
+
     const msg = err instanceof Error ? err.message : 'AI call failed';
     return NextResponse.json({ error: msg }, { status: 502 });
   }
