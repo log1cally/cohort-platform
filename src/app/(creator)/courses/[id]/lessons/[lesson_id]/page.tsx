@@ -61,9 +61,14 @@ export default async function LessonEditPage({
           </>
         }
         actions={
-          <Link href={`/courses/${course.id}`}>
-            <Button variant="ghost">Back to course</Button>
-          </Link>
+          <div className="flex items-center gap-2">
+            <Link href={`/courses/${course.id}/lessons/${lessonId}/submissions`}>
+              <Button variant="ghost">View submissions</Button>
+            </Link>
+            <Link href={`/courses/${course.id}`}>
+              <Button variant="ghost">Back to course</Button>
+            </Link>
+          </div>
         }
       />
 
