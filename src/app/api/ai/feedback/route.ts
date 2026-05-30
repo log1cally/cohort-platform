@@ -10,6 +10,8 @@ import {
   buildSystemPrompt,
   buildUserPrompt,
 } from '@/lib/anthropic/feedback-prompt';
+import Anthropic from '@anthropic-ai/sdk';
+
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
