@@ -1,18 +1,39 @@
 /* 1. Import Tailwind CSS v4 */
 @import "tailwindcss";
 
+@theme {
+  /* This creates utilities like bg-app-bg, text-app-text, and border-app-border */
+  --color-app-bg: var(--background);
+  --color-app-text: var(--foreground);
+  --color-app-card: var(--card-bg);
+  --color-app-border: var(--border-color);
+}
+
 @variant dark (&:where(.dark, .dark *));
 
 /* 2. Base resets and variables */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0f172a;    /* Slate 900 */
+  --card-bg: #ffffff;
+  --border-color: #e2e8f0;   /* Slate 200 */
 }
 
+/* If you use a class-based toggle (.dark) manually */
+.dark {
+  --background: #020617;   /* Slate 950 */
+  --foreground: #f8fafc;   /* Slate 50 */
+  --card-bg: #0f172a;      /* Slate 900 */
+  --border-color: #1e293b;  /* Slate 800 */
+}
+
+/* If you also want to respect system preferences automatically */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  :root:not(.light) {
+    --background: #020617;
+    --foreground: #f8fafc;
+    --card-bg: #0f172a;
+    --border-color: #1e293b;
   }
 }
 
@@ -27,4 +48,5 @@ body {
   color: var(--foreground);
   font-family: system-ui, -apple-system, sans-serif;
   line-height: 1.5;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
