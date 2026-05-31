@@ -192,6 +192,13 @@ export default async function CourseEditPage({
 
                       <div className="flex items-center gap-3 flex-shrink-0">
                         <Link
+                          href={`/courses/${course.id}/cohorts/${c.id}/students`}
+                          className="text-xs font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 underline decoration-blue-500/30 underline-offset-4 transition-colors"
+                        >
+                          Students →
+                        </Link>
+
+                        <Link
                           href={`/courses/${course.id}/cohorts/${c.id}/sessions`}
                           className="text-xs font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 underline decoration-blue-500/30 underline-offset-4 transition-colors"
                         >
