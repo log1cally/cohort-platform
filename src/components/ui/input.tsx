@@ -55,7 +55,7 @@ export function Field({
   error,
   children,
 }: {
-  label: string;
+  label: React.ReactNode; // Changed from string to React.ReactNode
   htmlFor?: string;
   hint?: string;
   error?: string;
@@ -63,6 +63,7 @@ export function Field({
 }) {
   return (
     <div className="space-y-1">
+      {/* Label now seamlessly renders either a plain string or your custom elements */}
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
       {hint && !error && (
