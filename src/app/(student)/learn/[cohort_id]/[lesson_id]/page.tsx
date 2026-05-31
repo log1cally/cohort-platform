@@ -34,17 +34,19 @@ export default async function LessonDetailPage({
     .eq('lesson_id', lesson_id)
     .maybeSingle();
 
-  // Existing submission for pre-fill (M4).
+  // Existing submission — fetch instructor_feedback, status, approved_at
+  // so we can render the approved feedback block when applicable.
   const { data: submission } = assignment
     ? await supabase
         .from('submissions')
-        .select('id, content_md, files')
+        .select(
+          'id, content_md, files, status, instructor_feedback, approved_at',
+        )
         .eq('assignment_id', assignment.id)
         .eq('student_id', user.id)
         .maybeSingle()
     : { data: null };
 
-  // M6: has this student already marked the lesson complete?
   const { data: completion } = await supabase
     .from('lesson_completions')
     .select('id')
@@ -53,6 +55,9 @@ export default async function LessonDetailPage({
     .eq('student_id', user.id)
     .maybeSingle();
   const alreadyCompleted = Boolean(completion);
+
+  const isApproved = submission?.status === 'approved';
+  const isRevisionRequested = submission?.status === 'needs_revision';
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white transition-colors duration-200">
@@ -95,7 +100,13 @@ export default async function LessonDetailPage({
 
         {assignment ? (
           <section className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-5 sm:p-6 space-y-4">
-            <h2 className="text-lg font-bold">Assignment</h2>
+            <div className="flex items-start justify-between gap-3">
+              <h2 className="text-lg font-bold">Assignment</h2>
+              {submission?.status && (
+                <SubmissionStatusBadge status={submission.status} />
+              )}
+            </div>
+
             <div className="whitespace-pre-wrap text-sm">
               {assignment.prompt}
             </div>
@@ -110,18 +121,92 @@ export default async function LessonDetailPage({
               </details>
             )}
 
-            <SubmissionForm
-              lessonId={lesson.id}
-              cohortId={cohort_id}
-              allowFiles={Boolean(assignment.allow_files)}
-              initialContent={submission?.content_md ?? ''}
-              initialFiles={submission?.files ?? null}
-              alreadySubmitted={Boolean(submission)}
-            />
+            {/* ──────────────────────────────────────────────────────────
+                APPROVED FEEDBACK BLOCK (new in v1.1)
+                Shown only when the instructor has approved the submission.
+                Renders the feedback alongside the (read-only) submission
+                so the student can re-read both anytime.
+                ────────────────────────────────────────────────────────── */}
+            {isApproved && submission?.instructor_feedback && (
+              <div className="space-y-3">
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 dark:border-emerald-500/30 dark:bg-emerald-500/10">
+                  <div className="flex items-center justify-between gap-3 mb-2">
+                    <h3 className="text-sm font-semibold text-emerald-900 dark:text-emerald-300">
+                      Instructor feedback
+                    </h3>
+                    {submission.approved_at && (
+                      <span className="text-xs text-emerald-700 dark:text-emerald-400">
+                        Approved{' '}
+                        {new Date(submission.approved_at).toLocaleDateString(
+                          undefined,
+                          { month: 'short', day: 'numeric', year: 'numeric' },
+                        )}
+                      </span>
+                    )}
+                  </div>
+                  <div className="whitespace-pre-wrap text-sm text-emerald-900 dark:text-emerald-100 leading-relaxed">
+                    {submission.instructor_feedback}
+                  </div>
+                </div>
+
+                <details className="text-sm">
+                  <summary className="cursor-pointer text-slate-600 dark:text-slate-400">
+                    Your submission
+                  </summary>
+                  <div className="mt-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 px-4 py-3">
+                    <div className="whitespace-pre-wrap text-sm text-slate-900 dark:text-slate-100">
+                      {submission.content_md}
+                    </div>
+                    {submission.files && (
+                      <a
+                        href={submission.files}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block mt-3 text-sm font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 underline decoration-blue-500/30 underline-offset-4"
+                      >
+                        View attachment
+                      </a>
+                    )}
+                  </div>
+                </details>
+              </div>
+            )}
+
+            {/* ──────────────────────────────────────────────────────────
+                REVISION REQUESTED BLOCK
+                Shown when the instructor sent it back for revision. The
+                instructor_feedback here is the revision request note.
+                The form below stays editable so the student can resubmit.
+                ────────────────────────────────────────────────────────── */}
+            {isRevisionRequested && submission?.instructor_feedback && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/10">
+                <h3 className="text-sm font-semibold text-amber-900 dark:text-amber-300 mb-2">
+                  Revision requested
+                </h3>
+                <div className="whitespace-pre-wrap text-sm text-amber-900 dark:text-amber-100 leading-relaxed">
+                  {submission.instructor_feedback}
+                </div>
+                <p className="text-xs text-amber-800 dark:text-amber-400 mt-2">
+                  Update your submission below and re-submit.
+                </p>
+              </div>
+            )}
+
+            {/* The form stays visible unless the submission is approved.
+                Approved → read-only via the feedback block above.
+                Not yet approved → editable so the student can submit/revise. */}
+            {!isApproved && (
+              <SubmissionForm
+                lessonId={lesson.id}
+                cohortId={cohort_id}
+                allowFiles={Boolean(assignment.allow_files)}
+                initialContent={submission?.content_md ?? ''}
+                initialFiles={submission?.files ?? null}
+                alreadySubmitted={Boolean(submission)}
+              />
+            )}
           </section>
         ) : (
-          // No assignment — show the explicit "mark complete" button for
-          // lessons that are content-only.
           <div className="pt-2">
             <CompleteLessonButton
               lessonId={lesson.id}
@@ -131,9 +216,6 @@ export default async function LessonDetailPage({
           </div>
         )}
 
-        {/* If there IS an assignment, the mark-complete button still shows
-            in addition, so reviewing-but-not-yet-submitting students can
-            register progress. */}
         {assignment && (
           <div className="pt-2">
             <CompleteLessonButton
@@ -145,5 +227,34 @@ export default async function LessonDetailPage({
         )}
       </main>
     </div>
+  );
+}
+
+/**
+ * Inline status badge — matches the M5p1 review page badge but rendered
+ * student-side. Tells the student where in the review pipeline their
+ * submission is.
+ */
+function SubmissionStatusBadge({ status }: { status: string }) {
+  const styles: Record<string, string> = {
+    submitted: 'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
+    ai_drafted: 'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300',
+    approved: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+    needs_revision: 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
+  };
+  const labels: Record<string, string> = {
+    submitted: 'Submitted',
+    ai_drafted: 'Under review',         // student doesn't need to know it's "AI drafted"
+    approved: 'Approved',
+    needs_revision: 'Needs revision',
+  };
+  return (
+    <span
+      className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+        styles[status] ?? 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
+      }`}
+    >
+      {labels[status] ?? status}
+    </span>
   );
 }
