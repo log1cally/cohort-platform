@@ -71,7 +71,7 @@ export function CourseEditForm({ course }: { course: Course }) {
         </div>
 
         <div>
-          <p className="text-sm font-medium text-neutral-700 mb-1">
+          <p className="text-sm font-medium dark:text-white mb-1">
             Cover image
           </p>
           <CoverImageUpload

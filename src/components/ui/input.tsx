@@ -5,52 +5,45 @@ import type {
   TextareaHTMLAttributes,
 } from 'react';
 
-export function Input({
-  className,
-  ...props
-}: InputHTMLAttributes<HTMLInputElement>) {
-  return (
-    <input
-      className={cn(
-        'w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm',
-        'placeholder:text-neutral-400',
-        'focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10',
-        'disabled:bg-neutral-50 disabled:text-neutral-500',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-export function Textarea({
-  className,
-  ...props
-}: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return (
-    <textarea
-      className={cn(
-        'w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm shadow-sm',
-        'placeholder:text-neutral-400',
-        'focus:border-neutral-900 focus:outline-none focus:ring-2 focus:ring-neutral-900/10',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
 export function Label({
-  className,
-  ...props
-}: LabelHTMLAttributes<HTMLLabelElement>) {
+  htmlFor,
+  children,
+}: {
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
   return (
     <label
-      className={cn(
-        'block text-sm font-medium text-neutral-700 mb-1',
-        className,
-      )}
-      {...props}
+      htmlFor={htmlFor}
+      className="block text-sm font-medium text-neutral-700 dark:text-slate-300"
+    >
+      {children}
+    </label>
+  );
+}
+
+export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
+  const { className = '', ...rest } = props;
+  return (
+    <input
+      {...rest}
+      className={
+        'block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500 transition-all ' +
+        className
+      }
+    />
+  );
+}
+
+export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const { className = '', ...rest } = props;
+  return (
+    <textarea
+      {...rest}
+      className={
+        'block w-full rounded-md border border-neutral-300 bg-white px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500 transition-all ' +
+        className
+      }
     />
   );
 }
@@ -72,8 +65,12 @@ export function Field({
     <div className="space-y-1">
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      {hint && !error && <p className="text-xs text-neutral-500">{hint}</p>}
-      {error && <p className="text-xs text-red-600">{error}</p>}
+      {hint && !error && (
+        <p className="text-xs text-neutral-500 dark:text-slate-400">{hint}</p>
+      )}
+      {error && (
+        <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
+      )}
     </div>
   );
 }
