@@ -93,7 +93,7 @@ export function AssignmentEditor({
       <Field
         label="Rubric (optional)"
         htmlFor="rubric"
-        hint="Markdown. Used in M5 to guide AI feedback."
+        hint="Markdown used toguide AI feedback."
       >
         <Textarea
           id="rubric"
