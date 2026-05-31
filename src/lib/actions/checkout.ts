@@ -29,8 +29,23 @@ export async function startCheckout(formData: FormData): Promise<void> {
 
   // Must be logged in to enrol. Send to login, then back to the course.
   if (!user) {
+    const orgSlug = String(formData.get('org_slug') ?? '');
     const courseSlug = String(formData.get('course_slug') ?? '');
-    redirect(`/login?redirectTo=/c/${courseSlug}`);
+    redirect(`/login?redirectTo=${encodeURIComponent(`/c/${orgSlug}/${courseSlug}`)}`);
+  }
+
+  // Already-enrolled guard. If a row exists for this (cohort, student)
+  // pair, redirect to the cohort home instead of creating a new Checkout
+  // session and charging them again.
+  const { data: existing } = await supabase
+    .from('cohort_enrolments')
+    .select('id')
+    .eq('cohort_id', cohortId)
+    .eq('student_id', user.id)
+    .maybeSingle();
+
+  if (existing) {
+    redirect(`/learn/${cohortId}`);
   }
 
   // Load the cohort + its org's connected account. RLS allows reading an
@@ -38,7 +53,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
   const { data: cohort, error } = await supabase
     .from('cohorts')
     .select(
-      'id, name, price_cents, currency, status, stripe_price_id, tenant_id, course:courses(slug), organisation:organisations!cohorts_tenant_id_fkey(stripe_account, stripe_onboarded)',
+      'id, name, price_cents, currency, status, stripe_price_id, tenant_id, course:courses(slug), organisation:organisations!cohorts_tenant_id_fkey(slug, stripe_account, stripe_onboarded)',
     )
     .eq('id', cohortId)
     .single();
@@ -68,7 +83,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
     studentId: user.id,
     customerEmail: user.email ?? undefined,
     successUrl: `${base}/learn?enrolled=1`,
-    cancelUrl: `${base}/c/${course?.slug ?? ''}?canceled=1`,
+    cancelUrl: `${base}/c/${org?.slug ?? ''}/${course?.slug ?? ''}?canceled=1`,
   });
 
   if (!session.url) throw new Error('Stripe did not return a checkout URL');

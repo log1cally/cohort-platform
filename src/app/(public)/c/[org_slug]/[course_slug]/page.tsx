@@ -48,6 +48,23 @@ export default async function PublicCoursePage({
 
   const list = cohorts ?? [];
 
+  const { data: { user } } = await supabase.auth.getUser();
+
+  // If a user is signed in, find which of these cohorts they're already
+  // enrolled in. Anonymous visitors get an empty set.
+  const enrolledCohortIds = new Set<string>();
+  if (user && cohorts && cohorts.length > 0) {
+    const cohortIds = cohorts.map((c) => c.id);
+    const { data: enrolments } = await supabase
+      .from('cohort_enrolments')
+      .select('cohort_id')
+      .eq('student_id', user.id)
+      .in('cohort_id', cohortIds);
+    for (const e of enrolments ?? []) {
+      enrolledCohortIds.add(e.cohort_id);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900">
       <main className="mx-auto max-w-4xl px-6 py-10">
@@ -94,33 +111,45 @@ export default async function PublicCoursePage({
           </Card>
         ) : (
           <div className="space-y-3">
-            {list.map((c) => (
-              <Card key={c.id}>
-                <CardBody className="flex items-center justify-between gap-4">
-                  <div>
-                    <div className="font-medium">{c.name}</div>
-                    <div className="text-sm text-neutral-500">
-                      {formatDate(c.start_date)} → {formatDate(c.end_date)}
+            {list.map((c) => {
+              const isEnrolled = enrolledCohortIds.has(c.id);
+              return (
+                <Card key={c.id}>
+                  <CardBody className="flex items-center justify-between gap-4">
+                    <div>
+                      <div className="font-medium">{c.name}</div>
+                      <div className="text-sm text-neutral-500">
+                        {formatDate(c.start_date)} → {formatDate(c.end_date)}
+                      </div>
                     </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Badge variant="neutral">
-                      {formatMoney(c.price_cents, c.currency)}
-                    </Badge>
-                    <form action={startCheckout}>
-                      <input type="hidden" name="cohort_id" value={c.id} />
-                      <input type="hidden" name="org_slug" value={org.slug} />
-                      <input
-                        type="hidden"
-                        name="course_slug"
-                        value={course_slug}
-                      />
-                      <Button type="submit">Enrol</Button>
-                    </form>
-                  </div>
-                </CardBody>
-              </Card>
-            ))}
+                    <div className="flex items-center gap-3">
+                      <Badge variant="neutral">
+                        {formatMoney(c.price_cents, c.currency)}
+                      </Badge>
+                      {isEnrolled ? (
+                        <Link
+                          href={`/learn/${c.id}`}
+                          className="inline-flex items-center justify-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 no-underline transition-all"
+                        >
+                          ✓ Enrolled — go to cohort
+                        </Link>
+                      ) : (
+                        <form action={startCheckout}>
+                          <input type="hidden" name="cohort_id" value={c.id} />
+                          <input type="hidden" name="org_slug" value={org.slug} />
+                          <input
+                            type="hidden"
+                            name="course_slug"
+                            value={course_slug}
+                          />
+                          <Button type="submit">Enrol</Button>
+                        </form>
+                      )}
+                    </div>
+                  </CardBody>
+                </Card>
+              );
+            })}
           </div>
         )}
       </main>
