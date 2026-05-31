@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
 
   // 5. Upload to your storage bucket (Make sure 'course-assets' bucket exists or change to yours)
   const { error: upErr } = await supabase.storage
-    .from('course-assets') 
+    .from('course-covers') 
     .upload(path, file, {
       contentType: file.type,
       cacheControl: '3600',
