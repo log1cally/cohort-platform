@@ -28,7 +28,7 @@ export default async function NewCoursePage() {
       <div className="max-w-2xl mt-6 rounded-2xl bg-white shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-none border border-slate-100 dark:border-slate-800">
         <div className="p-6">
           <form action={createCourse} className="space-y-6">
-            <Field label="Title" htmlFor="title" className="space-y-1.5">
+            <Field label="Title" htmlFor="title">
               <label htmlFor="title" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Title
               </label>
@@ -45,7 +45,6 @@ export default async function NewCoursePage() {
             <Field
               label="Description"
               htmlFor="description"
-              className="space-y-1.5"
             >
               <div className="flex justify-between items-center">
                 <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
