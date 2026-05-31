@@ -288,6 +288,55 @@ export type Database = {
           },
         ]
       }
+      lesson_completions: {
+        Row: {
+          cohort_id: string
+          completed_at: string
+          id: string
+          lesson_id: string
+          student_id: string
+          tenant_id: string
+        }
+        Insert: {
+          cohort_id: string
+          completed_at?: string
+          id?: string
+          lesson_id: string
+          student_id: string
+          tenant_id: string
+        }
+        Update: {
+          cohort_id?: string
+          completed_at?: string
+          id?: string
+          lesson_id?: string
+          student_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lesson_completions_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_completions_lesson_id_fkey"
+            columns: ["lesson_id"]
+            isOneToOne: false
+            referencedRelation: "lessons"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lesson_completions_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lessons: {
         Row: {
           content_md: string | null
@@ -343,35 +392,41 @@ export type Database = {
         Row: {
           cohort_id: string
           created_at: string
+          description: string | null
           duration_min: number
           id: string
-          starts_at: string
+          scheduled_at: string
           tenant_id: string
           title: string
           zoom_join_url: string | null
           zoom_meeting_id: string | null
+          zoom_start_url: string | null
         }
         Insert: {
           cohort_id: string
           created_at?: string
+          description?: string | null
           duration_min?: number
           id?: string
-          starts_at: string
+          scheduled_at: string
           tenant_id: string
           title: string
           zoom_join_url?: string | null
           zoom_meeting_id?: string | null
+          zoom_start_url?: string | null
         }
         Update: {
           cohort_id?: string
           created_at?: string
+          description?: string | null
           duration_min?: number
           id?: string
-          starts_at?: string
+          scheduled_at?: string
           tenant_id?: string
           title?: string
           zoom_join_url?: string | null
           zoom_meeting_id?: string | null
+          zoom_start_url?: string | null
         }
         Relationships: [
           {
@@ -449,6 +504,55 @@ export type Database = {
           role?: string
         }
         Relationships: []
+      }
+      session_attendances: {
+        Row: {
+          attended_at: string
+          cohort_id: string
+          id: string
+          live_session_id: string
+          student_id: string
+          tenant_id: string
+        }
+        Insert: {
+          attended_at?: string
+          cohort_id: string
+          id?: string
+          live_session_id: string
+          student_id: string
+          tenant_id: string
+        }
+        Update: {
+          attended_at?: string
+          cohort_id?: string
+          id?: string
+          live_session_id?: string
+          student_id?: string
+          tenant_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "session_attendances_cohort_id_fkey"
+            columns: ["cohort_id"]
+            isOneToOne: false
+            referencedRelation: "cohorts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_attendances_live_session_id_fkey"
+            columns: ["live_session_id"]
+            isOneToOne: false
+            referencedRelation: "live_sessions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "session_attendances_tenant_id_fkey"
+            columns: ["tenant_id"]
+            isOneToOne: false
+            referencedRelation: "organisations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       submissions: {
         Row: {
