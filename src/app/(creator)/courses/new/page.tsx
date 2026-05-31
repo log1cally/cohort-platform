@@ -29,9 +29,6 @@ export default async function NewCoursePage() {
         <div className="p-6">
           <form action={createCourse} className="space-y-6">
             <Field label="Title" htmlFor="title">
-              <label htmlFor="title" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                Title
-              </label>
               <Input
                 id="title"
                 name="title"
@@ -46,14 +43,18 @@ export default async function NewCoursePage() {
               label="Description"
               htmlFor="description"
             >
-              <div className="flex justify-between items-center">
-                <label htmlFor="description" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <div className="flex justify-between items-center mb-1">
+                <label 
+                  htmlFor="description" 
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                >
                   Description
                 </label>
                 <span className="text-[10px] text-slate-400 dark:text-slate-500">
                   Optional. Markdown is supported on the course page.
                 </span>
               </div>
+              
               <Textarea
                 id="description"
                 name="description"
