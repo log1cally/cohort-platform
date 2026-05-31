@@ -36,8 +36,7 @@ export default function AccountPage() {
         setUserId(user.id);
 
         // Profile (always) + a tiny org existence check (to know whether
-        // to show the "Creator settings" link). The org row's data isn't
-        // displayed here — that's /settings' job.
+        // to show the "Creator settings" link).
         const [profileRes, orgRes] = await Promise.all([
           supabase
             .from('profiles')
@@ -135,52 +134,57 @@ export default function AccountPage() {
 
   if (loading) {
     return (
-      <div className="p-8 text-center text-neutral-500">Loading…</div>
+      <div className="p-8 text-center text-slate-500 dark:text-slate-400 font-medium animate-pulse">
+        Loading…
+      </div>
     );
   }
 
   return (
-    <div className="max-w-2xl mx-auto mt-10 p-6 bg-white rounded-lg shadow-md border border-neutral-100 mb-12">
-      <h1 className="text-2xl font-bold mb-1 text-neutral-900">Account</h1>
-      <p className="text-sm text-neutral-500 mb-6">
+    <div className="max-w-2xl mx-auto mt-10 p-6 sm:p-8 bg-white dark:bg-slate-900 rounded-2xl shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-150/60 dark:border-slate-800 mb-12">
+      <h1 className="text-2xl font-bold mb-1 text-slate-900 dark:text-white tracking-tight">
+        Account
+      </h1>
+      <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
         Your personal profile.
       </p>
 
       {message.text && (
         <div
-          className={`p-3 rounded-md mb-6 text-sm ${
+          className={`p-4 rounded-xl mb-6 text-sm flex items-center border ${
             message.type === 'success'
-              ? 'bg-green-50 text-green-700 font-medium'
-              : 'bg-red-50 text-red-700'
+              ? 'bg-emerald-50/60 text-emerald-800 border-emerald-100 font-medium dark:bg-emerald-950/20 dark:text-emerald-400 dark:border-emerald-900/40'
+              : 'bg-rose-50/60 text-rose-800 border-rose-100 dark:bg-rose-950/20 dark:text-rose-400 dark:border-rose-900/40'
           }`}
         >
+          <span className="mr-2">{message.type === 'success' ? '✓' : '⚠️'}</span>
           {message.text}
         </div>
       )}
 
       {/* Avatar */}
-      <div className="flex flex-col sm:flex-row items-center gap-6 pb-6 mb-6 border-b border-neutral-100">
-        <div className="relative w-24 h-24">
+      <div className="flex flex-col sm:flex-row items-center gap-6 pb-6 mb-6 border-b border-slate-100 dark:border-slate-800">
+        <div className="relative w-24 h-24 group">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={avatarUrl}
               alt="Avatar"
-              className="w-24 h-24 rounded-full object-cover border border-neutral-200"
+              className="w-24 h-24 rounded-full object-cover border border-slate-200 dark:border-slate-700 shadow-inner"
             />
           ) : (
-            <div className="w-24 h-24 rounded-full bg-neutral-100 border border-neutral-200 flex items-center justify-center text-neutral-400 font-semibold text-2xl">
+            <div className="w-24 h-24 rounded-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-center text-slate-400 dark:text-slate-500 font-bold text-2xl select-none">
               {(fullName || '?').charAt(0).toUpperCase()}
             </div>
           )}
           {uploading && (
-            <div className="absolute inset-0 bg-black/50 rounded-full flex items-center justify-center text-xs text-white">
+            <div className="absolute inset-0 bg-slate-950/60 rounded-full flex items-center justify-center text-[11px] font-semibold text-white backdrop-blur-[1px]">
               Uploading…
             </div>
           )}
         </div>
-        <div className="text-center sm:text-left">
-          <label className="cursor-pointer inline-block bg-white border border-neutral-300 hover:bg-neutral-50 text-neutral-700 text-sm font-medium py-1.5 px-4 rounded-md shadow-sm transition-colors mb-1">
+        <div className="text-center sm:text-left space-y-1.5">
+          <label className="cursor-pointer inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800/50 active:scale-[0.98] transition-all duration-150">
             {uploading ? 'Uploading…' : 'Change avatar'}
             <input
               type="file"
@@ -190,7 +194,7 @@ export default function AccountPage() {
               disabled={uploading}
             />
           </label>
-          <p className="text-xs text-neutral-400">
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
             PNG, JPEG, WebP or GIF up to 5MB.
           </p>
         </div>
@@ -198,15 +202,15 @@ export default function AccountPage() {
 
       {/* Profile form */}
       <form onSubmit={handleSave} className="space-y-6">
-        <div>
-          <label className="block text-sm font-medium text-neutral-700 mb-1">
+        <div className="space-y-1.5">
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
             Full name
           </label>
           <input
             type="text"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
-            className="w-full border border-neutral-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-neutral-900"
+            className="w-full border border-slate-300 bg-white dark:bg-slate-800 dark:border-slate-700 rounded-lg px-4 py-2 text-sm text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
             placeholder="Jane Doe"
             required
           />
@@ -215,42 +219,44 @@ export default function AccountPage() {
         <button
           type="submit"
           disabled={updating}
-          className="w-full bg-neutral-900 hover:bg-neutral-800 text-white font-medium py-2 px-4 rounded-md text-sm shadow-sm transition-colors disabled:opacity-50"
+          className="w-full bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 px-4 rounded-lg text-sm shadow-sm hover:shadow active:scale-[0.99] transition-all disabled:opacity-50 duration-150 cursor-pointer"
         >
-          {updating ? 'Saving…' : 'Save'}
+          {updating ? 'Saving…' : 'Save changes'}
         </button>
       </form>
 
       {/* Pointer to creator settings — only for creators */}
       {isCreator && (
         <>
-          <hr className="my-6 border-neutral-200" />
+          <hr className="my-6 border-slate-100 dark:border-slate-800" />
           <Link
             href="/settings"
-            className="block p-4 rounded-lg border border-neutral-200 hover:bg-neutral-50 transition"
+            className="block p-5 rounded-2xl bg-slate-50/40 dark:bg-slate-950/20 border border-slate-150 dark:border-slate-800/60 hover:border-slate-300 dark:hover:border-slate-700 hover:shadow-sm transition-all group"
           >
-            <div className="font-medium text-neutral-900">
+            <div className="font-bold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
               Creator settings →
             </div>
-            <div className="text-xs text-neutral-500 mt-1">
+            <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
               Manage your organisation, public URL, and Stripe payouts.
             </div>
           </Link>
         </>
       )}
 
-      <hr className="my-6 border-neutral-200" />
+      <hr className="my-6 border-slate-100 dark:border-slate-800" />
 
-      <div className="flex flex-col sm:flex-row sm:justify-between items-center gap-4">
+      <div className="flex flex-col sm:flex-row sm:justify-between items-center gap-3">
         <button
+          type="button"
           onClick={() => router.push('/reset')}
-          className="w-full sm:w-auto bg-neutral-100 hover:bg-neutral-200 text-neutral-700 font-medium py-2 px-4 rounded-md text-sm transition-colors"
+          className="w-full sm:w-auto inline-flex h-[38px] items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/50 active:scale-[0.98] transition-all duration-150 cursor-pointer"
         >
           Change password
         </button>
         <button
+          type="button"
           onClick={handleSignOut}
-          className="w-full sm:w-auto bg-red-50 hover:bg-red-100 text-red-600 font-medium py-2 px-4 rounded-md text-sm transition-colors"
+          className="w-full sm:w-auto inline-flex h-[38px] items-center justify-center rounded-lg bg-rose-50 hover:bg-rose-100/80 text-rose-600 dark:bg-rose-950/20 dark:text-rose-400 dark:hover:bg-rose-950/40 border border-rose-100 dark:border-rose-900/30 text-sm font-semibold active:scale-[0.98] transition-all duration-150 cursor-pointer"
         >
           Log out
         </button>
