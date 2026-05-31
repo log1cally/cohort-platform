@@ -86,7 +86,7 @@ export default async function LearnPage({
         )}
 
         <p className="mt-8 text-sm text-neutral-500">
-          <Link href="/" className="underline hover:text-neutral-900">
+          <Link href="/discover" className="underline hover:text-neutral-900">
             Browse more courses
           </Link>
         </p>

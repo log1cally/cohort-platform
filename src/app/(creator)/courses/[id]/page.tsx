@@ -233,10 +233,10 @@ export default async function CourseEditPage({
               <p className="text-sm text-slate-500 dark:text-slate-400">
                 Public page:{' '}
                 <Link
-                  href={`/c/${course.slug}`}
+                  href={`/c/${org.slug}/${course.slug}`}
                   className="font-medium text-blue-600 underline decoration-blue-500/30 underline-offset-4 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
                 >
-                  /c/{course.slug}
+                  /c/{org.slug}/{course.slug}
                 </Link>
               </p>
             </div>
