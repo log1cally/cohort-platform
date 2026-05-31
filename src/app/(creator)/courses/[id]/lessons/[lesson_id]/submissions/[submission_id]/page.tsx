@@ -66,84 +66,103 @@ export default async function SubmissionReviewPage({
       <PageHeader
         title="Review submission"
         description={
-          lesson
-            ? `${lesson.title}${cohort ? ` · ${cohort.name}` : ''}`
-            : undefined
+          lesson ? (
+            <span className="text-slate-500 dark:text-slate-400">
+              {lesson.title}
+              {cohort && (
+                <>
+                  {' '}
+                  ·{' '}
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {cohort.name}
+                  </span>
+                </>
+              )}
+            </span>
+          ) : undefined
         }
         actions={
           <Link
             href={`/courses/${courseId}/lessons/${lesson_id}/submissions`}
           >
-            <Button variant="ghost">Back to submissions</Button>
+            <Button variant="ghost" className="inline-flex items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/50 active:scale-[0.98] transition-all duration-150 cursor-pointer">
+              Back to submissions
+            </Button>
           </Link>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
         {/* Left column: student work */}
-        <div className="space-y-4">
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <h2 className="font-medium">Student</h2>
-                <span className="text-xs text-neutral-500">
+        <div className="space-y-6">
+          
+          {/* Card: Student Details */}
+          <div className="rounded-2xl bg-white shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-none border border-slate-100 dark:border-slate-800">
+            <div className="border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-4">
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">Student</h2>
+                <span className="text-xs font-medium text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-950 px-2.5 py-1 rounded">
                   {formatDate(submission.submitted_at)}
                 </span>
               </div>
-            </CardHeader>
-            <CardBody>
-              <div className="font-medium">
+            </div>
+            <div className="p-6 space-y-1">
+              <div className="font-semibold text-slate-900 dark:text-white">
                 {studentProfile?.full_name ||
                   studentProfile?.email ||
                   submission.student_id}
               </div>
               {studentProfile?.email && studentProfile?.full_name && (
-                <div className="text-xs text-neutral-500">
+                <div className="text-sm text-slate-500 dark:text-slate-400">
                   {studentProfile.email}
                 </div>
               )}
-            </CardBody>
-          </Card>
+            </div>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <h2 className="font-medium">Assignment prompt</h2>
-            </CardHeader>
-            <CardBody className="space-y-3 text-sm">
-              <div className="whitespace-pre-wrap">{assignment.prompt}</div>
+          {/* Card: Assignment Prompt */}
+          <div className="rounded-2xl bg-white shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-none border border-slate-100 dark:border-slate-800">
+            <div className="border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Assignment prompt</h2>
+            </div>
+            <div className="p-6 space-y-4 text-sm text-slate-600 dark:text-slate-400">
+              <div className="whitespace-pre-wrap leading-relaxed">{assignment.prompt}</div>
               {assignment.rubric && (
-                <details>
-                  <summary className="cursor-pointer text-neutral-600 text-xs">
-                    Rubric
+                <details className="group border-t border-slate-100 dark:border-slate-800 pt-3">
+                  <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hover:text-blue-650 dark:hover:text-blue-400 list-none flex items-center gap-1.5 transition-colors">
+                    <span className="transition-transform group-open:rotate-90">▶</span> Rubric
                   </summary>
-                  <div className="mt-2 whitespace-pre-wrap text-neutral-700">
+                  <div className="mt-3 whitespace-pre-wrap text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800/60 leading-relaxed">
                     {assignment.rubric}
                   </div>
                 </details>
               )}
-            </CardBody>
-          </Card>
+            </div>
+          </div>
 
-          <Card>
-            <CardHeader>
-              <h2 className="font-medium">Submission</h2>
-            </CardHeader>
-            <CardBody className="space-y-3 text-sm">
-              <div className="whitespace-pre-wrap border-l-2 border-neutral-200 pl-3">
+          {/* Card: Submission Content */}
+          <div className="rounded-2xl bg-white shadow-xl shadow-slate-200/50 dark:bg-slate-900 dark:shadow-none border border-slate-100 dark:border-slate-800">
+            <div className="border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">Submission</h2>
+            </div>
+            <div className="p-6 space-y-4 text-sm">
+              <div className="whitespace-pre-wrap border-l-2 border-slate-200 dark:border-slate-700 pl-4 text-slate-700 dark:text-slate-300 leading-relaxed">
                 {submission.content_md}
               </div>
               {submission.files && (
-                <a
-                  href={submission.files}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-sm underline hover:text-neutral-900"
-                >
-                  View attachment
-                </a>
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+                  <a
+                    href={submission.files}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 underline decoration-blue-500/30 underline-offset-4 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                  >
+                    <span>📎</span> View attachment
+                  </a>
+                </div>
               )}
-            </CardBody>
-          </Card>
+            </div>
+          </div>
         </div>
 
         {/* Right column: review (client component) */}

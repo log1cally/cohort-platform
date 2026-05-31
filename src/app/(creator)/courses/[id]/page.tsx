@@ -98,7 +98,7 @@ export default async function CourseEditPage({
               {/* Form Input Blocks Styled to slate template design */}
               <form
                 action={addLesson}
-                className="p-6 border-b border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-[1fr_160px_auto] gap-4 items-end bg-slate-550/30"
+                className="p-6 border-b border-slate-100 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-[1fr_160px_auto] gap-4 items-end bg-slate-50 dark:bg-slate-900/50"
               >
                 <input type="hidden" name="course_id" value={course.id} />
                 
