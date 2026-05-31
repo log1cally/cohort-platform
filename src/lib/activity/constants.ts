@@ -4,9 +4,6 @@
  *   - 'assignment_submitted'
  *   - 'live_session_attended'
  *   - 'checkin_completed'
- *
- * Point values are tunable here without DB changes. Higher numbers reward
- * higher-effort actions (a written reflection > clicking "done" on a lesson).
  */
 export const ACTIVITY_POINTS = {
   lesson_completed: 10,
@@ -24,24 +21,6 @@ export const ACTIVITY_LABELS: Record<ActivityEventType, string> = {
   checkin_completed: 'Weekly check-in',
 };
 
-/**
- * Compute the start (Monday 00:00 UTC) of the week that contains `d`.
- * Used by check-ins and the digest cron to bucket per-week.
- */
-export function weekStartUtc(d: Date = new Date()): Date {
-  const out = new Date(d);
-  out.setUTCHours(0, 0, 0, 0);
-  // getUTCDay: Sunday = 0, Monday = 1, ..., Saturday = 6.
-  // Step back to Monday.
-  const day = out.getUTCDay();
-  const diff = (day === 0 ? -6 : 1 - day); // Sun → -6, Mon → 0, Tue → -1, ...
-  out.setUTCDate(out.getUTCDate() + diff);
-  return out;
-}
-
-export function formatWeekStart(d: Date): string {
-  return d.toISOString().slice(0, 10); // YYYY-MM-DD
-}
 /**
  * Compute the week number (0-indexed) for a given date relative to the
  * cohort's start_date. Week 0 = the calendar week containing start_date,

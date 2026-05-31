@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { recordActivity } from '@/lib/activity/record';
-import { weekStartUtc, formatWeekStart } from '@/lib/activity/constants';
+import { weekNumberForCohort } from '@/lib/activity/constants';
 
 // ─── Mark a lesson complete ────────────────────────────────────────────────
 
@@ -161,7 +161,7 @@ const CheckinSchema = z.object({
 
 /**
  * Submit a weekly check-in for the current week. Unique on
- * (cohort_id, student_id, week_start) — students update existing entry if
+ * (cohort_id, student_id, week_number) — students update existing entry if
  * they submit again the same week.
  *
  * Points awarded on first submission only.
@@ -177,7 +177,6 @@ export async function submitCheckin(formData: FormData): Promise<void> {
     throw new Error(parsed.error.issues[0]?.message ?? 'Invalid input');
   }
 
-  // At least one field should be filled.
   if (
     !parsed.data.what_went_well &&
     !parsed.data.what_struggled &&
@@ -192,21 +191,25 @@ export async function submitCheckin(formData: FormData): Promise<void> {
   } = await supabase.auth.getUser();
   if (!user) throw new Error('Not signed in');
 
+  // We need cohort.start_date to compute the current week number.
   const { data: cohort } = await supabase
     .from('cohorts')
-    .select('id, tenant_id')
+    .select('id, tenant_id, start_date')
     .eq('id', parsed.data.cohort_id)
     .single();
   if (!cohort) throw new Error('Cohort not found');
 
-  const weekStart = formatWeekStart(weekStartUtc());
+  const weekNumber = weekNumberForCohort(cohort.start_date);
+  if (weekNumber < 0) {
+    throw new Error("This cohort hasn't started yet.");
+  }
 
   const { data: existing } = await supabase
     .from('checkins')
     .select('id')
     .eq('cohort_id', parsed.data.cohort_id)
     .eq('student_id', user.id)
-    .eq('week_start', weekStart)
+    .eq('week_number', weekNumber)
     .maybeSingle();
 
   if (existing) {
@@ -219,13 +222,12 @@ export async function submitCheckin(formData: FormData): Promise<void> {
       })
       .eq('id', existing.id);
     if (error) throw new Error(error.message);
-    // No new points — already counted this week.
   } else {
     const { error } = await supabase.from('checkins').insert({
       tenant_id: cohort.tenant_id,
       cohort_id: parsed.data.cohort_id,
       student_id: user.id,
-      week_start: weekStart,
+      week_number: weekNumber,
       what_went_well: parsed.data.what_went_well,
       what_struggled: parsed.data.what_struggled,
       next_focus: parsed.data.next_focus,

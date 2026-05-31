@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { submitCheckin } from '@/lib/actions/student-activity';
-import { weekStartUtc, formatWeekStart } from '@/lib/activity/constants';
+import { weekNumberForCohort } from '@/lib/activity/constants';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,19 +32,19 @@ export default async function CheckinPage({
 
   const { data: cohort } = await supabase
     .from('cohorts')
-    .select('id, name')
+    .select('id, name, start_date')
     .eq('id', cohort_id)
     .maybeSingle();
+  if (!cohort) notFound();
 
-  const weekStart = formatWeekStart(weekStartUtc());
+  const weekNumber = weekNumberForCohort(cohort.start_date);
 
-  // Pre-fill from any existing entry for this week.
   const { data: existing } = await supabase
     .from('checkins')
     .select('id, what_went_well, what_struggled, next_focus')
     .eq('cohort_id', cohort_id)
     .eq('student_id', user.id)
-    .eq('week_start', weekStart)
+    .eq('week_number', weekNumber)
     .maybeSingle();
 
   return (
@@ -56,11 +56,7 @@ export default async function CheckinPage({
               Weekly check-in
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              {cohort?.name ?? 'Cohort'} — week of{' '}
-              {new Date(weekStart).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-              })}
+              {cohort?.name ?? 'Cohort'} — week {weekNumber + 1}
             </p>
           </div>
           <Link
