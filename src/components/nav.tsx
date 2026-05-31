@@ -42,6 +42,14 @@ export default async function Nav() {
             <ThemeToggle />
           </div>
 
+          {/* Discover link - visible to everyone */}
+          <Link
+            href="/discover"
+            className="rounded-lg px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-900 dark:hover:text-white transition-all"
+          >
+            Discover
+          </Link>
+
           {user && homeLink ? (
             <>
               <Link
