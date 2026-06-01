@@ -61,8 +61,9 @@ export default async function SubmissionReviewPage({
     .eq('id', submission.cohort_id)
     .maybeSingle();
 
-  return (
-    <div className="space-y-6">
+ return (
+  <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white transition-colors duration-200">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
       <PageHeader
         title="Review submission"
         description={
@@ -132,7 +133,7 @@ export default async function SubmissionReviewPage({
               <div className="whitespace-pre-wrap leading-relaxed">{assignment.prompt}</div>
               {assignment.rubric && (
                 <details className="group border-t border-slate-100 dark:border-slate-800 pt-3">
-                  <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hover:text-blue-650 dark:hover:text-blue-400 list-none flex items-center gap-1.5 transition-colors">
+                  <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 list-none flex items-center gap-1.5 transition-colors">
                     <span className="transition-transform group-open:rotate-90">▶</span> Rubric
                   </summary>
                   <div className="mt-3 whitespace-pre-wrap text-slate-600 dark:text-slate-400 bg-slate-50 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-100 dark:border-slate-800/60 leading-relaxed">
@@ -180,5 +181,6 @@ export default async function SubmissionReviewPage({
         />
       </div>
     </div>
-  );
+  </div>
+);
 }

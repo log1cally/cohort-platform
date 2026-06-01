@@ -68,7 +68,8 @@ export default async function LessonSubmissionsPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-white transition-colors duration-200">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
     <PageHeader
       title={`Submissions — ${lesson.title}`}
       description={
@@ -156,6 +157,7 @@ export default async function LessonSubmissionsPage({
           })}
         </div>
       )}
+    </div>
     </div>
   );
 }
