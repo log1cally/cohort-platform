@@ -6,10 +6,17 @@ import { z } from 'zod';
 import { requireCreator } from '@/lib/auth';
 import { slugify } from '@/lib/utils';
 
+
 const CreateCourseSchema = z.object({
   title: z.string().min(2).max(120),
   description: z.string().max(2000).optional().default(''),
 });
+
+const SetCoverSchema = z.object({
+  courseId: z.string().uuid(),
+  url: z.string().url().nullable(),
+});
+
 
 /**
  * Bound directly to <form action> on /courses/new, so it must resolve to
@@ -128,4 +135,24 @@ export async function deleteCourse(formData: FormData): Promise<void> {
 
   revalidatePath('/dashboard');
   redirect('/dashboard');
+}
+export async function setCourseCoverImage(
+  courseId: string,
+  url: string | null,
+): Promise<void> {
+  const parsed = SetCoverSchema.safeParse({ courseId, url });
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0]?.message ?? 'Invalid input');
+  }
+
+  const { supabase, org } = await requireCreator();
+
+  const { error } = await supabase
+    .from('courses')
+    .update({ cover_image_url: parsed.data.url })
+    .eq('id', parsed.data.courseId)
+    .eq('tenant_id', org.id);
+  if (error) throw new Error(error.message);
+
+  revalidatePath(`/courses/${parsed.data.courseId}`);
 }
