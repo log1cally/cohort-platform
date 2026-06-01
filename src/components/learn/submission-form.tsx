@@ -106,21 +106,23 @@ export function SubmissionForm({
 
       {allowFiles && (
         <div>
-          <label className="block text-sm font-medium mb-1">Attachment</label>
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+            Attachment
+          </label>
           {files ? (
-            <div className="flex items-center justify-between gap-3 rounded-md bg-neutral-50 px-3 py-2 text-sm">
+            <div className="flex items-center justify-between gap-3 rounded-md border border-slate-200 dark:border-slate-700 bg-neutral-50 dark:bg-slate-800/50 px-3 py-2 text-sm">
               <a
                 href={files}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="underline truncate"
+                className="text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 underline decoration-blue-500/30 underline-offset-4 truncate flex-1"
               >
                 {fileName ?? 'View attachment'}
               </a>
               <button
                 type="button"
                 onClick={removeFile}
-                className="text-xs text-red-600 hover:underline"
+                className="text-xs text-red-600 hover:text-red-500 dark:text-red-400 dark:hover:text-red-300 hover:underline flex-shrink-0"
               >
                 Remove
               </button>
@@ -130,13 +132,15 @@ export function SubmissionForm({
               type="file"
               disabled={uploading}
               onChange={handleFileSelect}
-              className="block text-sm"
+              className="block w-full text-sm text-slate-700 dark:text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-medium file:bg-blue-50 file:text-blue-700 file:hover:bg-blue-100 dark:file:bg-blue-500/15 dark:file:text-blue-300 dark:file:hover:bg-blue-500/25 file:cursor-pointer cursor-pointer disabled:opacity-50"
             />
           )}
           {uploading && (
-            <p className="mt-1 text-xs text-neutral-500">Uploading…</p>
+            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+              Uploading…
+            </p>
           )}
-          <p className="mt-1 text-xs text-neutral-500">
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
             One file, up to 10MB.
           </p>
         </div>
