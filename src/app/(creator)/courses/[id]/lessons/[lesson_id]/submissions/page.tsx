@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireCreator } from '@/lib/auth';
-import { CreatorShell, PageHeader } from '@/components/shell';
+import { PageHeader } from '@/components/shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody } from '@/components/ui/card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -76,7 +76,7 @@ export default async function LessonSubmissionsPage({
   }
 
   return (
-    <CreatorShell orgName={org.name}>
+    <div className="space-y-6">
       <PageHeader
         title={`Submissions — ${lesson.title}`}
         description={course ? `Course: ${course.title}` : undefined}
@@ -155,7 +155,7 @@ export default async function LessonSubmissionsPage({
           })}
         </div>
       )}
-    </CreatorShell>
+    </div>
   );
 }
 

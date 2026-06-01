@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { requireCreator } from '@/lib/auth';
-import { CreatorShell, PageHeader } from '@/components/shell';
+import { PageHeader } from '@/components/shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardBody, CardHeader } from '@/components/ui/card';
 import { createAdminClient } from '@/lib/supabase/admin';
@@ -62,7 +62,7 @@ export default async function SubmissionReviewPage({
     .maybeSingle();
 
   return (
-    <CreatorShell orgName={org.name}>
+    <div className="space-y-6">
       <PageHeader
         title="Review submission"
         description={
@@ -176,6 +176,6 @@ export default async function SubmissionReviewPage({
           lessonId={lesson_id}
         />
       </div>
-    </CreatorShell>
+    </div>
   );
 }
