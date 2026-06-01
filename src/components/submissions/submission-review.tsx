@@ -76,15 +76,18 @@ export function SubmissionReview({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-lg border border-neutral-200 bg-white p-4">
+      {/* ── AI draft card ─────────────────────────────────────────────── */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between mb-3">
-          <h2 className="font-medium">AI draft</h2>
+          <h2 className="font-medium text-slate-900 dark:text-white">
+            AI draft
+          </h2>
           <div className="flex gap-2">
             <form onSubmit={handleRedraft}>
               <button
                 type="submit"
                 disabled={aiPending}
-                className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50 disabled:opacity-50"
+                className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/50 disabled:opacity-50 transition-colors"
               >
                 {aiPending
                   ? 'Drafting…'
@@ -97,7 +100,7 @@ export function SubmissionReview({
               <button
                 type="button"
                 onClick={copyAiToFeedback}
-                className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium hover:bg-neutral-50"
+                className="rounded-md border border-neutral-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/50 transition-colors"
               >
                 Copy to feedback
               </button>
@@ -105,11 +108,11 @@ export function SubmissionReview({
           </div>
         </div>
         {aiFeedback ? (
-          <div className="whitespace-pre-wrap text-sm text-neutral-700 border-l-2 border-purple-300 pl-3">
+          <div className="whitespace-pre-wrap text-sm text-neutral-700 dark:text-slate-300 border-l-2 border-purple-300 dark:border-purple-500/50 pl-3">
             {aiFeedback}
           </div>
         ) : (
-          <p className="text-sm text-neutral-500">
+          <p className="text-sm text-neutral-500 dark:text-slate-400">
             No AI draft yet.{' '}
             {aiPending
               ? 'Drafting…'
@@ -118,9 +121,12 @@ export function SubmissionReview({
         )}
       </div>
 
-      <div className="rounded-lg border border-neutral-200 bg-white p-4 space-y-3">
+      {/* ── Instructor feedback card ──────────────────────────────────── */}
+      <div className="rounded-lg border border-neutral-200 bg-white p-4 space-y-3 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between">
-          <h2 className="font-medium">Instructor feedback</h2>
+          <h2 className="font-medium text-slate-900 dark:text-white">
+            Instructor feedback
+          </h2>
           <StatusBadge status={status} />
         </div>
 
@@ -131,14 +137,14 @@ export function SubmissionReview({
           maxLength={20_000}
           disabled={isApproved}
           placeholder="What the student will see. Edit the AI draft or write from scratch."
-          className="w-full rounded-md border border-neutral-300 px-3 py-2 text-base sm:text-sm font-mono disabled:bg-neutral-50 disabled:text-neutral-500"
+          className="w-full rounded-md border border-neutral-300 px-3 py-2 text-base sm:text-sm font-mono text-slate-900 placeholder-neutral-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500 disabled:bg-neutral-50 disabled:text-neutral-500 dark:disabled:bg-slate-800/50 dark:disabled:text-slate-400 transition-colors"
         />
-        <p className="text-xs text-neutral-500">
+        <p className="text-xs text-neutral-500 dark:text-slate-400">
           The student receives this text by email when you approve.
         </p>
 
         {isApproved && approvedAt && (
-          <p className="text-xs text-green-700">
+          <p className="text-xs text-green-700 dark:text-emerald-400">
             Approved {new Date(approvedAt).toLocaleString()}
           </p>
         )}
@@ -147,8 +153,8 @@ export function SubmissionReview({
           <div
             className={`text-sm ${
               message.type === 'success'
-                ? 'text-green-700'
-                : 'text-red-600'
+                ? 'text-green-700 dark:text-emerald-400'
+                : 'text-red-600 dark:text-red-400'
             }`}
           >
             {message.text}
@@ -157,14 +163,11 @@ export function SubmissionReview({
 
         {!isApproved && (
           <div className="flex flex-col sm:flex-row gap-2">
-            <form
-              onSubmit={withFormData(saveDraft)}
-              className="flex-1"
-            >
+            <form onSubmit={withFormData(saveDraft)} className="flex-1">
               <button
                 type="submit"
                 disabled={pending}
-                className="w-full rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium hover:bg-neutral-50 disabled:opacity-50"
+                className="w-full rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-neutral-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/50 disabled:opacity-50 transition-colors"
               >
                 Save draft
               </button>
@@ -176,7 +179,7 @@ export function SubmissionReview({
               <button
                 type="submit"
                 disabled={pending || feedback.trim().length === 0}
-                className="w-full rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                className="w-full rounded-md border border-amber-300 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-900 hover:bg-amber-100 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300 dark:hover:bg-amber-500/20 disabled:opacity-50 transition-colors"
               >
                 Request revision
               </button>
@@ -188,7 +191,7 @@ export function SubmissionReview({
               <button
                 type="submit"
                 disabled={pending || feedback.trim().length === 0}
-                className="w-full rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-50"
+                className="w-full rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 dark:bg-emerald-600 dark:hover:bg-emerald-500 disabled:opacity-50 transition-colors"
               >
                 Approve &amp; email
               </button>
@@ -202,16 +205,21 @@ export function SubmissionReview({
 
 function StatusBadge({ status }: { status: string | null }) {
   const styles: Record<string, string> = {
-    submitted: 'bg-blue-100 text-blue-800',
-    ai_drafted: 'bg-purple-100 text-purple-800',
-    approved: 'bg-green-100 text-green-800',
-    needs_revision: 'bg-amber-100 text-amber-800',
+    submitted:
+      'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
+    ai_drafted:
+      'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300',
+    approved:
+      'bg-green-100 text-green-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+    needs_revision:
+      'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   };
   const label = status ?? 'submitted';
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-        styles[label] ?? 'bg-neutral-200 text-neutral-700'
+        styles[label] ??
+        'bg-neutral-200 text-neutral-700 dark:bg-slate-700 dark:text-slate-300'
       }`}
     >
       {label.replace('_', ' ')}
