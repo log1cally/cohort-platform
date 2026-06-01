@@ -47,7 +47,7 @@ export function SubmissionForm({
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error ?? 'Upload failed');
-      setFiles(json.url);             // upload route should return { url }
+      setFiles(json.signedUrl);
       setFileName(file.name);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Upload failed');
