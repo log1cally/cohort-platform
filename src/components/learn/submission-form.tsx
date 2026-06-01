@@ -39,6 +39,8 @@ export function SubmissionForm({
       const fd = new FormData();
       fd.append('file', file);
       fd.append('lesson_id', lessonId);
+      fd.append('cohort_id', cohortId);
+
       const res = await fetch('/api/upload/submission', {
         method: 'POST',
         body: fd,
