@@ -69,24 +69,24 @@ export default async function LessonSubmissionsPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={`Submissions — ${lesson.title}`}
-        description={
-          course ? (
-            <span className="text-slate-600 dark:text-slate-400">
-              Course:{' '}
-              <span className="font-medium text-slate-800 dark:text-slate-300">
-                {course.title}
-              </span>
+    <PageHeader
+      title={`Submissions — ${lesson.title}`}
+      description={
+        course ? (
+          <>
+            Course:{' '}
+            <span className="font-medium text-slate-800 dark:text-slate-300">
+              {course.title}
             </span>
-          ) : undefined
-        }
-        actions={
-          <Link href={`/courses/${courseId}/lessons/${lesson_id}`}>
-            <Button variant="ghost">Back to lesson</Button>
-          </Link>
-        }
-      />
+          </>
+        ) : undefined
+      }
+      actions={
+        <Link href={`/courses/${courseId}/lessons/${lesson_id}`}>
+          <Button variant="ghost">Back to lesson</Button>
+        </Link>
+      }
+    />
 
       {!assignment ? (
         <Card>
