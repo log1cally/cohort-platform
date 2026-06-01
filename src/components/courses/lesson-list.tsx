@@ -28,7 +28,7 @@ export function LessonList({
 
   if (lessons.length === 0) {
     return (
-      <div className="px-5 py-10 text-center text-sm text-neutral-500">
+      <div className="px-5 py-10 text-center text-sm text-neutral-500 dark:text-slate-400">
         No lessons yet. Add one using the form above.
       </div>
     );
@@ -72,11 +72,11 @@ export function LessonList({
   return (
     <div>
       {error && (
-        <div className="px-5 py-2 text-sm text-red-600 border-b border-neutral-200">
+        <div className="px-5 py-2 text-sm text-red-600 dark:text-red-400 border-b border-neutral-200 dark:border-slate-800">
           {error}
         </div>
       )}
-      <ul className="divide-y divide-neutral-200">
+      <ul className="divide-y divide-neutral-200 dark:divide-slate-800">
         {lessons.map((l, idx) => (
           <li
             key={l.id}
@@ -85,38 +85,55 @@ export function LessonList({
             onDragOver={(e) => onDragOver(e, l.id)}
             onDragEnd={onDragEnd}
             className={cn(
-              'px-5 py-3 flex items-center justify-between gap-3 bg-white',
+              'px-5 py-3 flex items-center gap-3 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors',
               draggingId === l.id && 'opacity-50',
               isPending && 'pointer-events-none',
             )}
           >
-            <div className="flex items-center gap-3 min-w-0">
-              <span
-                className="cursor-grab select-none text-neutral-400 active:cursor-grabbing"
-                aria-label="Drag to reorder"
-                title="Drag to reorder"
-              >
-                ⋮⋮
-              </span>
-              <span className="text-xs text-neutral-400 w-6 tabular-nums">
-                {String(idx + 1).padStart(2, '0')}
-              </span>
+            {/* Drag handle — fixed width */}
+            <span
+              className="flex-shrink-0 cursor-grab select-none text-neutral-400 dark:text-slate-500 active:cursor-grabbing w-4 text-center"
+              aria-label="Drag to reorder"
+              title="Drag to reorder"
+            >
+              ⋮⋮
+            </span>
+
+            {/* Row number — fixed width so they line up */}
+            <span className="flex-shrink-0 text-xs text-neutral-400 dark:text-slate-500 w-6 tabular-nums text-right">
+              {String(idx + 1).padStart(2, '0')}
+            </span>
+
+            {/* Title + assignment badge — takes remaining space, truncates */}
+            <div className="flex-1 min-w-0 flex items-center gap-2">
               <Link
                 href={`/courses/${courseId}/lessons/${l.id}`}
-                className="font-medium hover:underline truncate"
+                className="font-medium text-slate-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 hover:underline truncate"
               >
                 {l.title}
               </Link>
-              <span className="text-xs text-neutral-500">
-                day {l.drip_day}
-              </span>
               {l.has_assignment && (
-                <span className="text-xs text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                <span className="flex-shrink-0 text-xs font-medium text-blue-700 bg-blue-50 dark:text-blue-300 dark:bg-blue-500/15 px-1.5 py-0.5 rounded">
                   Assignment
                 </span>
               )}
             </div>
-            <Link href={`/courses/${courseId}/lessons/${l.id}`}>
+
+            {/* Drip day — fixed-width column on the right, aligned across rows */}
+            <div className="flex-shrink-0 text-right w-20">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                Drip
+              </div>
+              <div className="text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-300">
+                Day {l.drip_day}
+              </div>
+            </div>
+
+            {/* Edit button — far right */}
+            <Link
+              href={`/courses/${courseId}/lessons/${l.id}`}
+              className="flex-shrink-0"
+            >
               <Button size="sm" variant="secondary">
                 Edit
               </Button>
