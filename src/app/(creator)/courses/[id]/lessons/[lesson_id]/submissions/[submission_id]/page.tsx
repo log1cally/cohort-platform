@@ -172,6 +172,8 @@ export default async function SubmissionReviewPage({
           aiFeedback={submission.ai_feedback}
           initialInstructorFeedback={submission.instructor_feedback ?? ''}
           approvedAt={submission.approved_at}
+          courseId={courseId}
+          lessonId={lesson_id}
         />
       </div>
     </CreatorShell>

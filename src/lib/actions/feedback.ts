@@ -1,12 +1,14 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
+import { revalidatePath } from 'next/cache';
 import { requireCreator } from '@/lib/auth';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { resend, FROM_ADDRESS } from '@/lib/resend/client';
 
-const SaveSchema = z.object({
+// ─── Schemas ────────────────────────────────────────────────────────────────
+
+const SaveDraftSchema = z.object({
   submission_id: z.string().uuid(),
   instructor_feedback: z.string().max(20_000),
 });
@@ -16,18 +18,15 @@ const ApproveSchema = z.object({
   instructor_feedback: z.string().min(1).max(20_000),
 });
 
-const ReviseSchema = z.object({
+const RevisionSchema = z.object({
   submission_id: z.string().uuid(),
   instructor_feedback: z.string().min(1).max(20_000),
 });
 
-/**
- * Save draft instructor_feedback without changing status. Used when the
- * instructor is editing but hasn't decided to approve or request revision
- * yet.
- */
+// ─── Save draft (no email, no status change) ────────────────────────────────
+
 export async function saveDraft(formData: FormData): Promise<void> {
-  const parsed = SaveSchema.safeParse({
+  const parsed = SaveDraftSchema.safeParse({
     submission_id: formData.get('submission_id'),
     instructor_feedback: formData.get('instructor_feedback'),
   });
@@ -36,21 +35,16 @@ export async function saveDraft(formData: FormData): Promise<void> {
   }
 
   const { supabase, org } = await requireCreator();
-
   const { error } = await supabase
     .from('submissions')
     .update({ instructor_feedback: parsed.data.instructor_feedback })
     .eq('id', parsed.data.submission_id)
     .eq('tenant_id', org.id);
   if (error) throw new Error(error.message);
-
-  revalidatePath('/courses', 'layout');
 }
 
-/**
- * Approve a submission. Sets status='approved', stamps approved_at, then
- * emails the student with the final instructor_feedback.
- */
+// ─── Approve (sets status, sends email) ─────────────────────────────────────
+
 export async function approveSubmission(formData: FormData): Promise<void> {
   const parsed = ApproveSchema.safeParse({
     submission_id: formData.get('submission_id'),
@@ -81,8 +75,8 @@ export async function approveSubmission(formData: FormData): Promise<void> {
     throw new Error(error?.message ?? 'Approval update failed');
   }
 
-  // Send the email. Use the admin client to read auth.users-tied profile
-  // and to read lesson/course info regardless of student-side RLS.
+  // Send the approval email. Failures are logged but don't roll back the
+  // approval — the instructor can resend manually if needed.
   await sendApprovalEmail({
     submissionId: updated.id,
     studentId: updated.student_id,
@@ -91,26 +85,23 @@ export async function approveSubmission(formData: FormData): Promise<void> {
     feedback: parsed.data.instructor_feedback,
     orgName: org.name,
   }).catch((err) => {
-    // Email failure shouldn't roll back the approval. Log; instructor can
-    // resend manually if needed.
     console.error('[approve] email send failed:', err);
   });
 
   revalidatePath('/courses', 'layout');
 }
 
-/**
- * Send the submission back to the student for revision. Sets status to
- * 'needs_revision' and emails them with the instructor's note.
- */
+// ─── Request revision (sets status, sends email) ────────────────────────────
+
 export async function requestRevision(formData: FormData): Promise<void> {
-  const parsed = ReviseSchema.safeParse({
+  const parsed = RevisionSchema.safeParse({
     submission_id: formData.get('submission_id'),
     instructor_feedback: formData.get('instructor_feedback'),
   });
   if (!parsed.success) {
     throw new Error(
-      parsed.error.issues[0]?.message ?? 'A note is required',
+      parsed.error.issues[0]?.message ??
+        'Feedback is required to request revision',
     );
   }
 
@@ -127,7 +118,7 @@ export async function requestRevision(formData: FormData): Promise<void> {
     .select('id, student_id, assignment_id, cohort_id')
     .single();
   if (error || !updated) {
-    throw new Error(error?.message ?? 'Update failed');
+    throw new Error(error?.message ?? 'Revision request failed');
   }
 
   await sendRevisionEmail({
@@ -144,10 +135,7 @@ export async function requestRevision(formData: FormData): Promise<void> {
   revalidatePath('/courses', 'layout');
 }
 
-// ───────────────────────────────────────────────────────────────────────────
-// Email helpers — kept inline so this file is the single source of truth for
-// what happens at each status transition.
-// ───────────────────────────────────────────────────────────────────────────
+// ─── Email senders ──────────────────────────────────────────────────────────
 
 type EmailContext = {
   submissionId: string;
@@ -158,11 +146,17 @@ type EmailContext = {
   orgName: string;
 };
 
-async function fetchEmailContext(ctx: EmailContext) {
+async function sendApprovalEmail(ctx: EmailContext): Promise<void> {
+  if (!process.env.RESEND_API_KEY) {
+    console.warn('[email] RESEND_API_KEY not set; skipping');
+    return;
+  }
+
   const admin = createAdminClient();
   const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '');
 
-  const [studentRes, assignmentRes] = await Promise.all([
+  // Look up the student's email + the lesson context for the link target.
+  const [profileRes, assignmentRes] = await Promise.all([
     admin
       .from('profiles')
       .select('id, email, full_name')
@@ -175,85 +169,140 @@ async function fetchEmailContext(ctx: EmailContext) {
       .maybeSingle(),
   ]);
 
-  const lessonRes = assignmentRes.data
-    ? await admin
-        .from('lessons')
-        .select('id, title, course_id')
-        .eq('id', assignmentRes.data.lesson_id)
-        .maybeSingle()
-    : { data: null };
+  const profile = profileRes.data;
+  const assignment = assignmentRes.data;
 
-  const courseRes = lessonRes.data
-    ? await admin
-        .from('courses')
-        .select('title')
-        .eq('id', lessonRes.data.course_id)
-        .maybeSingle()
-    : { data: null };
-
-  return {
-    studentEmail: studentRes.data?.email ?? null,
-    studentName: studentRes.data?.full_name ?? null,
-    lessonTitle: lessonRes.data?.title ?? 'your lesson',
-    courseTitle: courseRes.data?.title ?? 'your course',
-    lessonUrl: lessonRes.data
-      ? `${appUrl}/learn/${ctx.cohortId}/${lessonRes.data.id}`
-      : appUrl,
-  };
-}
-
-async function sendApprovalEmail(ctx: EmailContext) {
-  if (!process.env.RESEND_API_KEY) {
-    console.warn('[approve email] RESEND_API_KEY not set, skipping');
+  if (!profile?.email) {
+    console.warn('[email] no email for student', ctx.studentId);
+    return;
+  }
+  if (!assignment) {
+    console.warn('[email] assignment not found');
     return;
   }
 
-  const meta = await fetchEmailContext(ctx);
-  if (!meta.studentEmail) {
-    console.warn('[approve email] no student email, skipping');
-    return;
-  }
+  const lessonUrl = `${appUrl}/learn/${ctx.cohortId}/${assignment.lesson_id}`;
 
   await resend.emails.send({
     from: FROM_ADDRESS,
-    to: meta.studentEmail,
-    subject: `Feedback ready: ${meta.lessonTitle}`,
+    to: profile.email,
+    subject: `Your assignment was approved — ${ctx.orgName}`,
     html: approvalHtml({
-      studentName: meta.studentName,
+      studentName: profile.full_name,
       orgName: ctx.orgName,
-      courseTitle: meta.courseTitle,
-      lessonTitle: meta.lessonTitle,
-      lessonUrl: meta.lessonUrl,
       feedback: ctx.feedback,
+      lessonUrl,
     }),
   });
+
+  console.log(`[approve] email sent to ${profile.email}`);
 }
 
-async function sendRevisionEmail(ctx: EmailContext) {
+async function sendRevisionEmail(ctx: EmailContext): Promise<void> {
   if (!process.env.RESEND_API_KEY) {
-    console.warn('[revision email] RESEND_API_KEY not set, skipping');
+    console.warn('[email] RESEND_API_KEY not set; skipping');
     return;
   }
 
-  const meta = await fetchEmailContext(ctx);
-  if (!meta.studentEmail) {
-    console.warn('[revision email] no student email, skipping');
+  const admin = createAdminClient();
+  const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? '').replace(/\/$/, '');
+
+  const [profileRes, assignmentRes] = await Promise.all([
+    admin
+      .from('profiles')
+      .select('id, email, full_name')
+      .eq('id', ctx.studentId)
+      .maybeSingle(),
+    admin
+      .from('assignments')
+      .select('id, lesson_id')
+      .eq('id', ctx.assignmentId)
+      .maybeSingle(),
+  ]);
+
+  const profile = profileRes.data;
+  const assignment = assignmentRes.data;
+
+  if (!profile?.email) {
+    console.warn('[email] no email for student', ctx.studentId);
     return;
   }
+  if (!assignment) {
+    console.warn('[email] assignment not found');
+    return;
+  }
+
+  const lessonUrl = `${appUrl}/learn/${ctx.cohortId}/${assignment.lesson_id}`;
 
   await resend.emails.send({
     from: FROM_ADDRESS,
-    to: meta.studentEmail,
-    subject: `Revision requested: ${meta.lessonTitle}`,
+    to: profile.email,
+    subject: `Revision requested on your assignment — ${ctx.orgName}`,
     html: revisionHtml({
-      studentName: meta.studentName,
+      studentName: profile.full_name,
       orgName: ctx.orgName,
-      courseTitle: meta.courseTitle,
-      lessonTitle: meta.lessonTitle,
-      lessonUrl: meta.lessonUrl,
       feedback: ctx.feedback,
+      lessonUrl,
     }),
   });
+
+  console.log(`[revision] email sent to ${profile.email}`);
+}
+
+// ─── HTML templates ────────────────────────────────────────────────────────
+
+function approvalHtml(p: {
+  studentName: string | null;
+  orgName: string;
+  feedback: string;
+  lessonUrl: string;
+}): string {
+  const greeting = p.studentName ? `Hi ${escapeHtml(p.studentName)},` : 'Hi,';
+  return `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; line-height: 1.5; color: #1e293b;">
+      <p>${greeting}</p>
+      <p>Your instructor has reviewed and approved your assignment.</p>
+
+      <div style="background:#f0fdf4;border-left:4px solid #10b981;padding:16px 20px;border-radius:8px;margin:20px 0;white-space:pre-wrap;color:#065f46;">
+${escapeHtml(p.feedback)}
+      </div>
+
+      <p style="margin: 28px 0;">
+        <a href="${p.lessonUrl}" style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
+          View on ${escapeHtml(p.orgName)}
+        </a>
+      </p>
+
+      <p style="color:#64748b;font-size:13px;margin-top:32px;">— ${escapeHtml(p.orgName)}</p>
+    </div>
+  `;
+}
+
+function revisionHtml(p: {
+  studentName: string | null;
+  orgName: string;
+  feedback: string;
+  lessonUrl: string;
+}): string {
+  const greeting = p.studentName ? `Hi ${escapeHtml(p.studentName)},` : 'Hi,';
+  return `
+    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; line-height: 1.5; color: #1e293b;">
+      <p>${greeting}</p>
+      <p>Your instructor has reviewed your submission and would like a revision before approval.</p>
+
+      <div style="background:#fffbeb;border-left:4px solid #f59e0b;padding:16px 20px;border-radius:8px;margin:20px 0;white-space:pre-wrap;color:#78350f;">
+${escapeHtml(p.feedback)}
+      </div>
+
+      <p style="margin: 28px 0;">
+        <a href="${p.lessonUrl}" style="background:#2563eb;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none;font-weight:600;display:inline-block;">
+          Update your submission
+        </a>
+      </p>
+
+      <p style="color:#64748b;font-size:13px;margin-top:32px;">— ${escapeHtml(p.orgName)}</p>
+    </div>
+  `;
 }
 
 function escapeHtml(s: string) {
@@ -263,52 +312,4 @@ function escapeHtml(s: string) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
-}
-
-function approvalHtml(p: {
-  studentName: string | null;
-  orgName: string;
-  courseTitle: string;
-  lessonTitle: string;
-  lessonUrl: string;
-  feedback: string;
-}): string {
-  const greeting = p.studentName ? `Hi ${escapeHtml(p.studentName)},` : 'Hi,';
-  return `
-    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; line-height: 1.5;">
-      <p>${greeting}</p>
-      <p>Your submission for <strong>${escapeHtml(p.lessonTitle)}</strong> in ${escapeHtml(p.courseTitle)} has been reviewed.</p>
-      <div style="background:#f6f6f6;border-left:3px solid #0a0a0a;padding:14px 16px;margin:16px 0;white-space:pre-wrap;">${escapeHtml(p.feedback)}</div>
-      <p style="margin: 20px 0;">
-        <a href="${p.lessonUrl}" style="background:#0a0a0a;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">
-          View on ${escapeHtml(p.orgName)}
-        </a>
-      </p>
-      <p style="color:#666;font-size:13px;margin-top:24px;">— ${escapeHtml(p.orgName)}</p>
-    </div>
-  `;
-}
-
-function revisionHtml(p: {
-  studentName: string | null;
-  orgName: string;
-  courseTitle: string;
-  lessonTitle: string;
-  lessonUrl: string;
-  feedback: string;
-}): string {
-  const greeting = p.studentName ? `Hi ${escapeHtml(p.studentName)},` : 'Hi,';
-  return `
-    <div style="font-family: system-ui, -apple-system, sans-serif; max-width: 560px; line-height: 1.5;">
-      <p>${greeting}</p>
-      <p>Your instructor has asked for a revision on <strong>${escapeHtml(p.lessonTitle)}</strong> in ${escapeHtml(p.courseTitle)}.</p>
-      <div style="background:#fffbeb;border-left:3px solid #d97706;padding:14px 16px;margin:16px 0;white-space:pre-wrap;">${escapeHtml(p.feedback)}</div>
-      <p style="margin: 20px 0;">
-        <a href="${p.lessonUrl}" style="background:#0a0a0a;color:#fff;padding:10px 16px;border-radius:6px;text-decoration:none;">
-          Revise submission
-        </a>
-      </p>
-      <p style="color:#666;font-size:13px;margin-top:24px;">— ${escapeHtml(p.orgName)}</p>
-    </div>
-  `;
 }

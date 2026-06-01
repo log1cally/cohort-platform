@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   saveDraft,
   approveSubmission,
@@ -14,6 +15,8 @@ type Props = {
   aiFeedback: string | null;
   initialInstructorFeedback: string;
   approvedAt: string | null;
+  courseId: string;       // NEW — needed to build redirect URL
+  lessonId: string;       // NEW — needed to build redirect URL
 };
 
 export function SubmissionReview({
@@ -22,7 +25,10 @@ export function SubmissionReview({
   aiFeedback,
   initialInstructorFeedback,
   approvedAt,
+  courseId,
+  lessonId,
 }: Props) {
+  const router = useRouter();
   const [feedback, setFeedback] = useState(initialInstructorFeedback);
   const [message, setMessage] = useState<
     { type: 'success' | 'error'; text: string } | null
@@ -31,7 +37,13 @@ export function SubmissionReview({
   const [aiPending, startAiTransition] = useTransition();
   const isApproved = status === 'approved';
 
-  function withFormData(action: (fd: FormData) => Promise<void>) {
+  // The submissions-list URL — where we'll redirect after Approve.
+  const submissionsListUrl = `/courses/${courseId}/lessons/${lessonId}/submissions`;
+
+  function withFormData(
+    action: (fd: FormData) => Promise<void>,
+    options?: { redirectTo?: string; successText?: string },
+  ) {
     return (e: React.FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       setMessage(null);
@@ -41,7 +53,17 @@ export function SubmissionReview({
       startTransition(async () => {
         try {
           await action(fd);
-          setMessage({ type: 'success', text: 'Saved.' });
+          setMessage({
+            type: 'success',
+            text: options?.successText ?? 'Saved.',
+          });
+          if (options?.redirectTo) {
+            // Push triggers client-side navigation. `refresh` afterwards
+            // ensures the destination renders against fresh data rather
+            // than a stale cached version.
+            router.push(options.redirectTo);
+            router.refresh();
+          }
         } catch (err) {
           setMessage({
             type: 'error',
@@ -173,7 +195,10 @@ export function SubmissionReview({
               </button>
             </form>
             <form
-              onSubmit={withFormData(requestRevision)}
+              onSubmit={withFormData(requestRevision, {
+                redirectTo: submissionsListUrl,
+                successText: 'Revision requested. Returning to submissions…',
+              })}
               className="flex-1"
             >
               <button
@@ -185,7 +210,10 @@ export function SubmissionReview({
               </button>
             </form>
             <form
-              onSubmit={withFormData(approveSubmission)}
+              onSubmit={withFormData(approveSubmission, {
+                redirectTo: submissionsListUrl,
+                successText: 'Approved. Returning to submissions…',
+              })}
               className="flex-1"
             >
               <button
