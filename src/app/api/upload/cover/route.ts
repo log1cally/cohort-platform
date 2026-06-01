@@ -1,75 +1,126 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { requireCreator } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_BYTES = 10 * 1024 * 1024; // 10MB
+/**
+ * Course cover image upload.
+ *
+ * - Public bucket (`course-covers`). Anyone can view the resulting URL.
+ * - Restricted to creators uploading to a course they own. Sets the path
+ *   to `<tenant_id>/<course_id>/<uuid>.<ext>` so RLS storage policies
+ *   can scope writes by tenant ownership.
+ * - Returns a permanent public URL via getPublicUrl.
+ */
+
+const MAX_BYTES = 8 * 1024 * 1024; // 8 MB
 const ALLOWED_MIME = new Set([
-  'image/png', 'image/jpeg', 'image/webp', 'image/gif'
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
 ]);
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  try {
+    const { supabase, org } = await requireCreator();
 
-  const form = await req.formData();
-  const file = form.get('file');
-  
-  // 1. Switched from lesson_id to course_id
-  const courseId = String(form.get('course_id') ?? '');
-  
-  if (!(file instanceof File) || !courseId) {
-    return NextResponse.json({ error: 'Missing file or course_id' }, { status: 400 });
-  }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: 'File too large (max 10MB)' }, { status: 400 });
-  }
-  if (!ALLOWED_MIME.has(file.type)) {
-    return NextResponse.json({ error: `Unsupported file type: ${file.type}` }, { status: 400 });
-  }
+    const formData = await req.formData();
+    const file = formData.get('file');
+    const courseId = String(formData.get('course_id') ?? '');
 
-  // 2. Query your courses table (or whatever holds your course tenant metadata)
-  const { data: course, error: cErr } = await supabase
-    .from('courses')
-    .select('id, tenant_id') // Adjust fields if your schema varies
-    .eq('id', courseId)
-    .single();
+    if (!file || typeof file === 'string') {
+      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    }
+    if (!courseId) {
+      return NextResponse.json({ error: 'Missing course_id' }, { status: 400 });
+    }
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: `File too large. Max ${MAX_BYTES / 1024 / 1024} MB.` },
+        { status: 400 },
+      );
+    }
+    if (!ALLOWED_MIME.has(file.type)) {
+      return NextResponse.json(
+        { error: `File type ${file.type} not allowed.` },
+        { status: 400 },
+      );
+    }
 
-  if (cErr || !course) {
-    return NextResponse.json({ error: 'Course not available' }, { status: 403 });
-  }
+    // Verify the course belongs to this creator's org. Prevents creators
+    // from writing covers to courses they don't own (defence in depth on
+    // top of storage RLS).
+    const { data: course } = await supabase
+      .from('courses')
+      .select('id, tenant_id')
+      .eq('id', courseId)
+      .eq('tenant_id', org.id)
+      .maybeSingle();
+    if (!course) {
+      return NextResponse.json({ error: 'Course not found' }, { status: 404 });
+    }
 
-  // 3. Generate file path extension safely
-  const ext = file.name.includes('.')
-    ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
-    : 'bin';
-  const safeExt = ext.replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
-  
-  // 4. Saving into a public/private asset path structuralized by course
-  const path = `${course.tenant_id}/courses/${course.id}/${crypto.randomUUID()}.${safeExt}`;
+    // Path: <tenant_id>/<course_id>/<uuid>.<ext>
+    const ext = extensionFor(file.type);
+    const objectName = `${crypto.randomUUID()}${ext}`;
+    const path = `${org.id}/${courseId}/${objectName}`;
 
-  // 5. Upload to your storage bucket (Make sure 'course-assets' bucket exists or change to yours)
-  const { error: upErr } = await supabase.storage
-    .from('course-covers') 
-    .upload(path, file, {
-      contentType: file.type,
-      cacheControl: '3600',
-      upsert: false,
+    const { error: uploadErr } = await supabase.storage
+      .from('course-covers')
+      .upload(path, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type,
+      });
+    if (uploadErr) {
+      return NextResponse.json(
+        { error: uploadErr.message },
+        { status: 500 },
+      );
+    }
+
+    // Get the permanent public URL. This is the line that was wrong before
+    // — for public buckets you call getPublicUrl, NOT createSignedUrl. The
+    // returned URL has the form:
+    //   https://<project>.supabase.co/storage/v1/object/public/course-covers/<path>
+    // It serves the file directly, no auth, no expiry.
+    const { data: urlData } = supabase.storage
+      .from('course-covers')
+      .getPublicUrl(path);
+
+    if (!urlData?.publicUrl) {
+      return NextResponse.json(
+        { error: 'File uploaded but public URL could not be generated.' },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      path,
+      publicUrl: urlData.publicUrl,
     });
-    
-  if (upErr) {
-    return NextResponse.json({ error: upErr.message }, { status: 500 });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Unknown error during cover upload';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
+}
 
-  // 6. Return publicUrl or signedUrl back to your component
-  // Note: Your frontend component expects 'json.publicUrl', so let's match that key name!
-  const { data } = supabase.storage
-    .from('course-assets')
-    .getPublicUrl(path);
-
-  return NextResponse.json({ publicUrl: data.publicUrl });
+function extensionFor(mime: string): string {
+  switch (mime) {
+    case 'image/jpeg':
+      return '.jpg';
+    case 'image/png':
+      return '.png';
+    case 'image/webp':
+      return '.webp';
+    case 'image/gif':
+      return '.gif';
+    default:
+      return '';
+  }
 }

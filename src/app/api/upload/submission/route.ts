@@ -4,61 +4,153 @@ import { createClient } from '@/lib/supabase/server';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_BYTES = 10 * 1024 * 1024;
+/**
+ * Assignment submission file upload.
+ *
+ * - PRIVATE bucket (`submission-files`). Anonymous reads return 403.
+ * - Restricted to students enrolled in the cohort.
+ * - Path: <tenant_id>/<lesson_id>/<student_id>/<uuid>.<ext>
+ *   This scoping lets RLS enforce "students write only under their own
+ *   id" and "creators read everything under their tenant_id."
+ * - Returns a SIGNED URL with 1-hour expiry for immediate display in the
+ *   review flow. The path is also returned so it can be stored in the
+ *   submissions table and re-signed on demand later.
+ */
+
+const MAX_BYTES = 20 * 1024 * 1024; // 20 MB
 const ALLOWED_MIME = new Set([
-  'image/png', 'image/jpeg', 'image/webp', 'image/gif',
-  'application/pdf', 'text/plain', 'text/markdown',
-  'application/zip', 'application/x-zip-compressed',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/gif',
+  'application/pdf',
+  'text/plain',
+  'text/markdown',
+  'application/zip',
 ]);
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
-  }
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
+    }
 
-  const form = await req.formData();
-  const file = form.get('file');
-  const lessonId = String(form.get('lesson_id') ?? '');
-  if (!(file instanceof File) || !lessonId) {
-    return NextResponse.json({ error: 'Missing file or lesson_id' }, { status: 400 });
-  }
-  if (file.size > MAX_BYTES) {
-    return NextResponse.json({ error: 'File too large (max 10MB)' }, { status: 400 });
-  }
-  if (!ALLOWED_MIME.has(file.type)) {
-    return NextResponse.json({ error: `Unsupported file type: ${file.type}` }, { status: 400 });
-  }
+    const formData = await req.formData();
+    const file = formData.get('file');
+    const lessonId = String(formData.get('lesson_id') ?? '');
+    const cohortId = String(formData.get('cohort_id') ?? '');
 
-  const { data: lesson, error: lErr } = await supabase
-    .from('lessons')
-    .select('id, tenant_id')
-    .eq('id', lessonId)
-    .single();
-  if (lErr || !lesson) {
-    return NextResponse.json({ error: 'Lesson not available' }, { status: 403 });
-  }
+    if (!file || typeof file === 'string') {
+      return NextResponse.json({ error: 'No file provided' }, { status: 400 });
+    }
+    if (!lessonId || !cohortId) {
+      return NextResponse.json(
+        { error: 'Missing lesson_id or cohort_id' },
+        { status: 400 },
+      );
+    }
+    if (file.size > MAX_BYTES) {
+      return NextResponse.json(
+        { error: `File too large. Max ${MAX_BYTES / 1024 / 1024} MB.` },
+        { status: 400 },
+      );
+    }
+    if (!ALLOWED_MIME.has(file.type)) {
+      return NextResponse.json(
+        { error: `File type ${file.type} not allowed.` },
+        { status: 400 },
+      );
+    }
 
-  const ext = file.name.includes('.')
-    ? file.name.slice(file.name.lastIndexOf('.') + 1).toLowerCase()
-    : 'bin';
-  const safeExt = ext.replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
-  const path = `${lesson.tenant_id}/${lesson.id}/${user.id}/${crypto.randomUUID()}.${safeExt}`;
+    // Verify enrolment.
+    const { data: enrolment } = await supabase
+      .from('cohort_enrolments')
+      .select('id')
+      .eq('cohort_id', cohortId)
+      .eq('student_id', user.id)
+      .maybeSingle();
+    if (!enrolment) {
+      return NextResponse.json(
+        { error: 'Not enrolled in this cohort' },
+        { status: 403 },
+      );
+    }
 
-  const { error: upErr } = await supabase.storage
-    .from('submission-files')
-    .upload(path, file, {
-      contentType: file.type,
-      cacheControl: '3600',
-      upsert: false,
+    // Resolve lesson to get tenant_id for path scoping.
+    const { data: lesson } = await supabase
+      .from('lessons')
+      .select('id, tenant_id')
+      .eq('id', lessonId)
+      .maybeSingle();
+    if (!lesson) {
+      return NextResponse.json({ error: 'Lesson not found' }, { status: 404 });
+    }
+
+    const ext = extensionFor(file.type);
+    const objectName = `${crypto.randomUUID()}${ext}`;
+    const path = `${lesson.tenant_id}/${lessonId}/${user.id}/${objectName}`;
+
+    const { error: uploadErr } = await supabase.storage
+      .from('submission-files')
+      .upload(path, file, {
+        cacheControl: '3600',
+        upsert: false,
+        contentType: file.type,
+      });
+    if (uploadErr) {
+      return NextResponse.json(
+        { error: uploadErr.message },
+        { status: 500 },
+      );
+    }
+
+    // For PRIVATE buckets, use createSignedUrl. URL expires in 1 hour; the
+    // stored `path` lets the review flow re-sign for the creator later.
+    const { data: signedData, error: signedErr } = await supabase.storage
+      .from('submission-files')
+      .createSignedUrl(path, 3600);
+    if (signedErr || !signedData?.signedUrl) {
+      return NextResponse.json(
+        { error: signedErr?.message ?? 'Failed to create signed URL.' },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json({
+      ok: true,
+      path,
+      signedUrl: signedData.signedUrl,
     });
-  if (upErr) {
-    return NextResponse.json({ error: upErr.message }, { status: 500 });
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : 'Unknown error during upload';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
+}
 
-  const { data: signed } = await supabase.storage
-  .from('submission-files')
-  .createSignedUrl(path, 60 * 60 * 24 * 365);   // 1 year
-  return NextResponse.json({ url: signed?.signedUrl });
+function extensionFor(mime: string): string {
+  switch (mime) {
+    case 'image/jpeg':
+      return '.jpg';
+    case 'image/png':
+      return '.png';
+    case 'image/webp':
+      return '.webp';
+    case 'image/gif':
+      return '.gif';
+    case 'application/pdf':
+      return '.pdf';
+    case 'text/plain':
+      return '.txt';
+    case 'text/markdown':
+      return '.md';
+    case 'application/zip':
+      return '.zip';
+    default:
+      return '';
+  }
 }
