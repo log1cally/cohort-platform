@@ -17,7 +17,6 @@ export default async function LessonSubmissionsPage({
   const { id: courseId, lesson_id } = await params;
   const { supabase, org } = await requireCreator();
 
-  // Confirm the lesson belongs to this org's course.
   const { data: lesson } = await supabase
     .from('lessons')
     .select('id, title, course_id, tenant_id, drip_day')
@@ -33,8 +32,6 @@ export default async function LessonSubmissionsPage({
     .eq('tenant_id', org.id)
     .maybeSingle();
 
-  // Find the assignment for this lesson (if any). Submissions are keyed by
-  // assignment_id, not lesson_id.
   const { data: assignment } = await supabase
     .from('assignments')
     .select('id, prompt, rubric, allow_files')
@@ -42,8 +39,6 @@ export default async function LessonSubmissionsPage({
     .eq('tenant_id', org.id)
     .maybeSingle();
 
-  // Pull submissions via the assignment. Owner RLS lets us see all rows in
-  // our tenant. Use submitted_at (the actual column) for ordering.
   const submissions = assignment
     ? (
         await supabase
@@ -56,12 +51,9 @@ export default async function LessonSubmissionsPage({
       ).data ?? []
     : [];
 
-  // Pull student emails/names via the admin client (auth.users isn't
-  // queryable through the user client). Only the org owner is here so
-  // exposing tenant student profiles is fine.
   const studentIds = Array.from(new Set(submissions.map((s) => s.student_id)));
-  const studentMap = new Map
-  <string,
+  const studentMap = new Map<
+    string,
     { email: string | null; full_name: string | null }
   >();
   if (studentIds.length > 0) {
@@ -79,7 +71,16 @@ export default async function LessonSubmissionsPage({
     <div className="space-y-6">
       <PageHeader
         title={`Submissions — ${lesson.title}`}
-        description={course ? `Course: ${course.title}` : undefined}
+        description={
+          course ? (
+            <span className="text-slate-600 dark:text-slate-400">
+              Course:{' '}
+              <span className="font-medium text-slate-800 dark:text-slate-300">
+                {course.title}
+              </span>
+            </span>
+          ) : undefined
+        }
         actions={
           <Link href={`/courses/${courseId}/lessons/${lesson_id}`}>
             <Button variant="ghost">Back to lesson</Button>
@@ -89,13 +90,13 @@ export default async function LessonSubmissionsPage({
 
       {!assignment ? (
         <Card>
-          <CardBody className="text-sm text-neutral-500">
+          <CardBody className="text-sm text-slate-600 dark:text-slate-400">
             This lesson has no assignment — nothing to review.
           </CardBody>
         </Card>
       ) : submissions.length === 0 ? (
         <Card>
-          <CardBody className="text-sm text-neutral-500">
+          <CardBody className="text-sm text-slate-600 dark:text-slate-400">
             No submissions yet.
           </CardBody>
         </Card>
@@ -107,32 +108,32 @@ export default async function LessonSubmissionsPage({
               <Link
                 key={s.id}
                 href={`/courses/${courseId}/lessons/${lesson_id}/submissions/${s.id}`}
-                className="block"
+                className="block group"
               >
-                <Card className="hover:shadow-md transition">
+                <Card className="hover:shadow-md dark:hover:shadow-none dark:hover:border-slate-700 transition">
                   <CardBody className="space-y-3">
                     <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-medium">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                           {student?.full_name ||
                             student?.email ||
                             s.student_id}
                         </div>
                         {student?.full_name && student?.email && (
-                          <div className="text-xs text-neutral-500">
+                          <div className="text-xs text-slate-500 dark:text-slate-400 truncate">
                             {student.email}
                           </div>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-shrink-0">
                         <StatusBadge status={s.status} />
-                        <span className="text-xs text-neutral-500">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
                           {formatDate(s.submitted_at)}
                         </span>
                       </div>
                     </div>
 
-                    <div className="whitespace-pre-wrap text-sm border-l-2 border-neutral-200 pl-3">
+                    <div className="whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-300 border-l-2 border-slate-200 dark:border-slate-700 pl-3 leading-relaxed">
                       {s.content_md}
                     </div>
 
@@ -142,9 +143,10 @@ export default async function LessonSubmissionsPage({
                           href={s.files}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="underline hover:text-neutral-900"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 underline decoration-blue-500/30 underline-offset-4 transition-colors"
                         >
-                          View attachment
+                          <span>📎</span> View attachment
                         </a>
                       </div>
                     )}
@@ -161,16 +163,21 @@ export default async function LessonSubmissionsPage({
 
 function StatusBadge({ status }: { status: string | null }) {
   const styles: Record<string, string> = {
-    submitted: 'bg-blue-100 text-blue-800',
-    ai_drafted: 'bg-purple-100 text-purple-800',
-    approved: 'bg-green-100 text-green-800',
-    needs_revision: 'bg-amber-100 text-amber-800',
+    submitted:
+      'bg-blue-100 text-blue-800 dark:bg-blue-500/15 dark:text-blue-300',
+    ai_drafted:
+      'bg-purple-100 text-purple-800 dark:bg-purple-500/15 dark:text-purple-300',
+    approved:
+      'bg-green-100 text-green-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+    needs_revision:
+      'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300',
   };
   const label = status ?? 'submitted';
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
-        styles[label] ?? 'bg-neutral-200 text-neutral-700'
+        styles[label] ??
+        'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-300'
       }`}
     >
       {label.replace('_', ' ')}
