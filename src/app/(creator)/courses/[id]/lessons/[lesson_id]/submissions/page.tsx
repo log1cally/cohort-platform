@@ -143,7 +143,6 @@ export default async function LessonSubmissionsPage({
                           href={s.files}
                           target="_blank"
                           rel="noopener noreferrer"
-                          onClick={(e) => e.stopPropagation()}
                           className="inline-flex items-center gap-1.5 font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300 underline decoration-blue-500/30 underline-offset-4 transition-colors"
                         >
                           <span>📎</span> View attachment
