@@ -42,10 +42,9 @@ export default async function DiscoverPage({
 
   // "Future" = starts tomorrow or later. We compute tomorrow's UTC date
   // server-side so the boundary is stable per request.
-  const tomorrow = new Date();
-  tomorrow.setUTCHours(0, 0, 0, 0);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const tomorrowDate = tomorrow.toISOString().slice(0, 10);
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
+  const todayDate = today.toISOString().slice(0, 10);
 
   // Strategy: query published courses with a join to their future cohorts.
   // Supabase returns courses with a nested cohorts array filtered server-side.

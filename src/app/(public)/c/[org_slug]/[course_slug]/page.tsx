@@ -48,7 +48,9 @@ export default async function PublicCoursePage({
 
   const list = cohorts ?? [];
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
   // If a user is signed in, find which of these cohorts they're already
   // enrolled in. Anonymous visitors get an empty set.
@@ -66,19 +68,19 @@ export default async function PublicCoursePage({
   }
 
   return (
-    <div className="min-h-screen bg-neutral-50 text-neutral-900">
+    <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-slate-950 dark:text-white transition-colors duration-200">
       <main className="mx-auto max-w-4xl px-6 py-10">
-        <p className="text-sm text-neutral-500">
+        <p className="text-sm text-neutral-500 dark:text-slate-400">
           <Link
             href={`/c/${org.slug}`}
-            className="underline hover:text-neutral-900"
+            className="underline hover:text-neutral-900 dark:hover:text-white transition-colors"
           >
             {org.name}
           </Link>
         </p>
 
         {canceled && (
-          <div className="mt-4 mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <div className="mt-4 mb-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-300">
             Checkout canceled — you have not been charged.
           </div>
         )}
@@ -92,20 +94,22 @@ export default async function PublicCoursePage({
           />
         )}
 
-        <h1 className="text-3xl font-semibold tracking-tight">
+        <h1 className="text-3xl font-semibold tracking-tight text-neutral-900 dark:text-white">
           {course.title}
         </h1>
         {course.description && (
-          <p className="mt-3 text-neutral-600 whitespace-pre-wrap">
+          <p className="mt-3 text-neutral-600 dark:text-slate-300 whitespace-pre-wrap">
             {course.description}
           </p>
         )}
 
-        <h2 className="mt-10 mb-3 text-lg font-medium">Cohorts</h2>
+        <h2 className="mt-10 mb-3 text-lg font-medium text-neutral-900 dark:text-white">
+          Cohorts
+        </h2>
 
         {list.length === 0 ? (
           <Card>
-            <CardBody className="text-sm text-neutral-500">
+            <CardBody className="text-sm text-neutral-500 dark:text-slate-400">
               No open cohorts right now. Check back soon.
             </CardBody>
           </Card>
@@ -115,14 +119,16 @@ export default async function PublicCoursePage({
               const isEnrolled = enrolledCohortIds.has(c.id);
               return (
                 <Card key={c.id}>
-                  <CardBody className="flex items-center justify-between gap-4">
-                    <div>
-                      <div className="font-medium">{c.name}</div>
-                      <div className="text-sm text-neutral-500">
+                  <CardBody className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                    <div className="min-w-0 flex-1">
+                      <div className="font-medium text-neutral-900 dark:text-white">
+                        {c.name}
+                      </div>
+                      <div className="text-sm text-neutral-500 dark:text-slate-400">
                         {formatDate(c.start_date)} → {formatDate(c.end_date)}
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 flex-shrink-0">
                       <Badge variant="neutral">
                         {formatMoney(c.price_cents, c.currency)}
                       </Badge>
