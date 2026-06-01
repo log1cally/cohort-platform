@@ -93,7 +93,7 @@ export function AssignmentEditor({
       <Field
         label="Rubric (optional)"
         htmlFor="rubric"
-        hint="Markdown used toguide AI feedback."
+        hint="Markdown used to guide AI feedback."
       >
         <Textarea
           id="rubric"
@@ -105,12 +105,12 @@ export function AssignmentEditor({
         />
       </Field>
 
-      <label className="flex items-center gap-2 text-sm">
+      <label className="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
         <input
           type="checkbox"
           name="allow_files"
           defaultChecked={assignment?.allow_files ?? true}
-          className="rounded border-neutral-300"
+          className="rounded border-neutral-300 dark:border-slate-700"
         />
         <span>Allow file uploads with the submission</span>
       </label>
