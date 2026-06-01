@@ -59,7 +59,7 @@ export default async function DiscoverPage({
        )`,
     )
     .eq('is_published', true)
-    .gte('cohorts.start_date', tomorrowDate)
+    .gte('cohorts.start_date', todayDate)
     .in('cohorts.status', ['open', 'running']);
 
   if (search.length > 0) {
