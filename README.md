@@ -64,8 +64,6 @@ Both authenticated by `Authorization: Bearer ${CRON_SECRET}`.
 | Already-enrolled guard | `startCheckout` checks for existing enrolment before creating a new Stripe session — defence against double-charge from stale UI tabs |
 
 ## Folder layout
-## Folder layout
-
 ```text
 src/
 ├── middleware.ts                    Edge auth gate
