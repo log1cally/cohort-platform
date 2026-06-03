@@ -19,9 +19,6 @@ export default async function PublicCoursePage({
   const { canceled } = await searchParams;
   const supabase = await createClient();
 
-  // Resolve org first (slug is globally unique), then the course within it.
-  // This avoids cross-tenant slug collisions — course slugs are only unique
-  // per tenant.
   const { data: org } = await supabase
     .from('organisations')
     .select('id, name, slug')
@@ -38,7 +35,6 @@ export default async function PublicCoursePage({
     .maybeSingle();
   if (!course) notFound();
 
-  // Open cohorts for this course (anon read allowed by RLS).
   const { data: cohorts } = await supabase
     .from('cohorts')
     .select('id, name, start_date, end_date, price_cents, currency, status')
@@ -52,8 +48,19 @@ export default async function PublicCoursePage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  // If a user is signed in, find which of these cohorts they're already
-  // enrolled in. Anonymous visitors get an empty set.
+  // Creators have an organisations row where they own the tenant. Anyone
+  // without one is treated as a student (or as anonymous, which routes to
+  // login via the action).
+  let isCreator = false;
+  if (user) {
+    const { data: ownedOrg } = await supabase
+      .from('organisations')
+      .select('id')
+      .eq('owner_user_id', user.id)
+      .maybeSingle();
+    isCreator = Boolean(ownedOrg);
+  }
+
   const enrolledCohortIds = new Set<string>();
   if (user && cohorts && cohorts.length > 0) {
     const cohortIds = cohorts.map((c) => c.id);
@@ -66,6 +73,9 @@ export default async function PublicCoursePage({
       enrolledCohortIds.add(e.cohort_id);
     }
   }
+
+  const today = new Date();
+  today.setUTCHours(0, 0, 0, 0);
 
   return (
     <div className="min-h-screen bg-neutral-50 text-neutral-900 dark:bg-slate-950 dark:text-white transition-colors duration-200">
@@ -117,6 +127,11 @@ export default async function PublicCoursePage({
           <div className="space-y-3">
             {list.map((c) => {
               const isEnrolled = enrolledCohortIds.has(c.id);
+
+              const cohortStart = new Date(c.start_date);
+              cohortStart.setUTCHours(0, 0, 0, 0);
+              const hasStarted = cohortStart.getTime() < today.getTime();
+
               return (
                 <Card key={c.id}>
                   <CardBody className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -132,6 +147,7 @@ export default async function PublicCoursePage({
                       <Badge variant="neutral">
                         {formatMoney(c.price_cents, c.currency)}
                       </Badge>
+
                       {isEnrolled ? (
                         <Link
                           href={`/learn/${c.id}`}
@@ -139,6 +155,24 @@ export default async function PublicCoursePage({
                         >
                           ✓ Enrolled — go to cohort
                         </Link>
+                      ) : hasStarted ? (
+                        <button
+                          type="button"
+                          disabled
+                          title="This cohort has already started"
+                          className="inline-flex items-center justify-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
+                        >
+                          Cohort already started
+                        </button>
+                      ) : isCreator ? (
+                        <button
+                          type="button"
+                          disabled
+                          title="Only students can enrol"
+                          className="inline-flex items-center justify-center rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-500 cursor-not-allowed"
+                        >
+                          Students only
+                        </button>
                       ) : (
                         <form action={startCheckout}>
                           <input type="hidden" name="cohort_id" value={c.id} />
